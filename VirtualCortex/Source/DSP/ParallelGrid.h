@@ -220,22 +220,33 @@ public:
  bool laneEnabled(std::size_t row) const noexcept { return row<SignalGrid::rows && enabled_[row]; }
 private:
  struct TapTransition {
-  int current=-1, target=-1;
+  int target=-1;
   unsigned elapsed=0;
+  std::array<float,9> startWeights{};
   std::array<float,2> read(const std::array<std::array<float,2>,9>& taps,int requested,unsigned length) noexcept {
-   if(current<0) current=target=requested;
-   if(current==target) target=requested;
-   if(current==target) return taps[current];
-   if(++elapsed>=length){
-    current=target;
+   if(target<0){target=requested;elapsed=length;}
+   if(target!=requested){
+    // Carry forward the current mix of live taps. A rapid edit starts from
+    // those weights rather than jumping or waiting for an obsolete target.
+    if(elapsed==length){
+     startWeights.fill(0.f);
+     startWeights[target]=1.f;
+    }else{
+     const float progress=static_cast<float>(elapsed)/length;
+     for(auto& weight:startWeights)weight*=1.f-progress;
+     startWeights[target]+=progress;
+    }
+    target=requested;
     elapsed=0;
-    return taps[current];
    }
-   const float weight=static_cast<float>(elapsed)/length;
-   std::array<float,2> result{};
-   for(unsigned ch=0;ch<2;++ch)
-    result[ch]=taps[current][ch]*(1.f-weight)+taps[target][ch]*weight;
-   return result;
+   if(elapsed==length||++elapsed==length)return taps[target];
+   const float progress=static_cast<float>(elapsed)/length;
+   std::array<float,2> start{};
+   for(std::size_t tap=0;tap<startWeights.size();++tap)
+    if(startWeights[tap]!=0.f)
+     for(unsigned ch=0;ch<2;++ch)start[ch]+=startWeights[tap]*taps[tap][ch];
+   for(unsigned ch=0;ch<2;++ch)start[ch]=start[ch]*(1.f-progress)+taps[target][ch]*progress;
+   return start;
   }
  };
  // Advance a switch by one frame, including when it reverses mid-fade.

@@ -85,9 +85,10 @@ int main(){try{
   engine.setRowRouting(routes);
   for(int frame=1;frame<=480;++frame){
    if(frame==100){routes.rows[1].sourceTaps[0]=0;engine.setRowRouting(routes);}
-   const float weight=frame<=240?frame/240.f:(480-frame)/240.f;
+   // The return starts from the mix at frame 99, then settles over 5 ms.
+   const float weight=frame<100?frame/240.f:(99.f/240.f)*std::max(0.f,1.f-(frame-99)/240.f);
    const auto out=tick();
-   check(near(out[0],.25f-.5f*weight)&&near(out[1],-.5f+weight),"Stereo tap blend or queued return incorrect");
+   check(near(out[0],.25f-.5f*weight)&&near(out[1],-.5f+weight),"Stereo tap blend or immediate return incorrect");
   }
  }
 

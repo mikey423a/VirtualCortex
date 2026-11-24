@@ -70,7 +70,7 @@ static void checkRowOutputBlending(double rate,bool average){
  std::cout<<"ROW_OUTPUT rate="<<rate<<" average="<<average<<" immediate_step="<<rawStep
           <<" blended_step="<<blendedStep<<" restored_tail_energy="<<tail<<"\n";
 }
-static void checkConnectionBlending(double rate,bool average){
+static void checkConnectionBlending(double rate,bool average,bool rapidTaps=false){
  using Mode=vc::ParallelGrid::Mode;
  auto instant=std::make_unique<vc::PortableAudioEngine>();
  auto smooth=std::make_unique<vc::PortableAudioEngine>();
@@ -85,6 +85,7 @@ static void checkConnectionBlending(double rate,bool average){
  routes.average=average;
  routes.rows[0].output=false;
  routes.rows[1].sources=3;
+ routes.rows[1].sourceTaps[0]=1;
  for(auto* engine:{instant.get(),smooth.get(),delay.get(),reference.get()}){
   const bool delayOnly=engine==delay.get(), reverbOnly=engine==reference.get();
   engine->prepare(rate,64);
@@ -96,23 +97,33 @@ static void checkConnectionBlending(double rate,bool average){
   check(engine->setSlotParameters(0,0,p)&&engine->setSlotParameters(1,0,p),"Connection fixture controls");
   auto initial=routes;
   initial.smoothSources=engine==smooth.get();
+  initial.smoothSourceTaps=rapidTaps&&engine==smooth.get();
   if(delayOnly)initial.rows[0].output=true;
   if(reverbOnly)initial.rows[1].sources=1;
   check(engine->setRowRouting(initial),"Connection fixture routing");
   engine->enableSourceConnectionBlending(true);
+  engine->enableSourceTapBlending(true);
  }
  const int start=static_cast<int>(rate/2),duration=static_cast<int>(std::lround(rate*.005));
  std::array<int,2> ramp{duration,duration};
  std::array<float,2> previousRaw{},previousSmooth{};
- double rawStep=0,blendStep=0,tail=0;
+ double rawStep=0,blendStep=0,tail=0,maxError=0;
+ // Tap A follows the delay and the tap before A carries the live input.
+ double beforeA=0.,fromBeforeA=0.;
+ int targetTap=1,fadeFrame=duration;
+ bool tapWasAudible=true;
  for(int i=0;i<start+5*duration+6000;++i){
   const int offset=i-start;
-  const bool edit=offset==0||offset==duration/2||offset==duration||offset==3*duration;
+  const bool tapEdit=rapidTaps&&(offset==-duration/2||offset==-duration/4||offset==duration/4||offset==duration/2||offset==3*duration/4);
+  const bool edit=offset==0||offset==duration/2||offset==duration||offset==3*duration||tapEdit;
   if(edit){
    // Remove delay, reconnect mid-fade, then remove both sources and restore IN.
-   routes.rows[1].sources=offset==0||offset==3*duration?1:offset==duration/2?3:0;
+   if(offset==0||offset==3*duration)routes.rows[1].sources=1;
+   if(offset==duration/2)routes.rows[1].sources=3;
+   if(offset==duration)routes.rows[1].sources=0;
+   if(tapEdit)routes.rows[1].sourceTaps[0]=1-routes.rows[1].sourceTaps[0];
    check(instant->setRowRouting(routes),"Immediate connection edit");
-   auto blended=routes;blended.smoothSources=true;
+   auto blended=routes;blended.smoothSources=true;blended.smoothSourceTaps=rapidTaps;
    check(smooth->setRowRouting(blended),"Smoothed connection edit");
   }
   const float x=offset<2*duration?.13f*std::cos(offset*.0341f):0.f;
@@ -121,11 +132,23 @@ static void checkConnectionBlending(double rate,bool average){
   for(unsigned source=0;source<2;++source)
    ramp[source]=std::clamp(ramp[source]+((routes.rows[1].sources&(1u<<source))?1:-1),0,duration);
   const double direct=double(ramp[0])/duration,wet=double(ramp[1])/duration;
-  for(int ch=0;ch<2;++ch)expected[ch]=static_cast<float>((direct*raw[ch]+wet*d[ch])/(average?std::max(1.,direct+wet):1.));
+  if(rapidTaps&&wet>0.){
+   const int tap=(routes.rows[1].sources&2u)?routes.rows[1].sourceTaps[0]:targetTap;
+   if(!tapWasAudible){targetTap=tap;fadeFrame=duration;}
+   if(tap!=targetTap){fromBeforeA=beforeA;targetTap=tap;fadeFrame=0;}
+   fadeFrame=std::min(duration,fadeFrame+1);
+   const double progress=double(fadeFrame)/duration;
+   beforeA=(1.-progress)*fromBeforeA+progress*(targetTap==0?1.:0.);
+  }
+  tapWasAudible=wet>0.;
+  for(int ch=0;ch<2;++ch){
+   const double tapped=beforeA*raw[ch]+(1.-beforeA)*d[ch];
+   expected[ch]=static_cast<float>((direct*raw[ch]+wet*tapped)/(average?std::max(1.,direct+wet):1.));
+  }
   check(reference->process(expected.data(),1,2,Mode::Custom)&&instant->process(raw.data(),1,2,Mode::Custom)
       &&smooth->process(y.data(),1,2,Mode::Custom),"Render downstream reverb");
   for(int ch=0;ch<2;++ch){
-   check(std::abs(y[ch]-expected[ch])<2.e-6f,"Downstream reverb disagrees with weighted source reference");
+   maxError=std::max(maxError,double(std::abs(y[ch]-expected[ch])));
    if(offset==0){
     rawStep=std::max(rawStep,double(std::abs(raw[ch]-previousRaw[ch])));
     blendStep=std::max(blendStep,double(std::abs(y[ch]-previousSmooth[ch])));
@@ -134,6 +157,10 @@ static void checkConnectionBlending(double rate,bool average){
   }
   previousRaw=raw;previousSmooth=y;
  }
+ std::cout<<(rapidTaps?"RAPID_TAP":"SOURCE_MIX_ORACLE")<<" rate="<<rate
+          <<" average="<<average<<" max_error="<<maxError<<" tail_energy="<<tail<<"\n";
+ check(maxError<2.e-6,"Downstream reverb disagrees with weighted source reference");
+ if(rapidTaps){check(tail>.00001,"Rapid tap edits lost reverb tail");return;}
  check(rawStep>.001&&tail>.00001,"Connection fixture needs a step and live reverb tail");
  if(rate==48000.)check(blendStep<rawStep*.5,"48 kHz connection fade discontinuity not reduced");
  std::cout<<"SOURCE_CONNECTION rate="<<rate<<" average="<<average<<" immediate_step="<<rawStep
@@ -181,6 +208,7 @@ static void checkGridGate(double rate){
  check(tick(.02f)<.051f,"Gate did not close");
 }
 int main(){try{
+ for(double rate:{44100.,48000.,96000.})for(bool average:{false,true})checkConnectionBlending(rate,average,true);
  for(double rate:{44100.,48000.,96000.})checkGridGate(rate);
  for(double rate:{44100.,48000.,96000.})for(bool average:{false,true})checkConnectionBlending(rate,average);
  for(double rate:{44100.,48000.,96000.})for(bool average:{false,true})checkRowOutputBlending(rate,average);
