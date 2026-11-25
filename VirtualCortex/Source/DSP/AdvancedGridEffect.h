@@ -8,6 +8,7 @@
 #include "SequenceTempo.h"
 #include "BassParallelDrive.h"
 #include "StereoWidth.h"
+#include "StereoLinkedCompressor.h"
 #include <memory>
 namespace vc {
 // One independently owned effect per slot. Construction/prepare/destruction are
@@ -20,10 +21,11 @@ public:
    case 34:loop=std::make_unique<LayerLoom>();break;case 35:synth=std::make_unique<TrackingSynth>();break;case 36:crusher=std::make_unique<SequenceCrusher>();break;
    case 37:bassDrive=std::make_unique<BassParallelDrive>();break;
    case 38:width=std::make_unique<StereoWidth>();break;
+   case 39:linkedCompressor=std::make_unique<StereoLinkedCompressor>();break;
   }
  }
  int kind()const noexcept{return type;}
- void prepare(double rate){fs=rate;mix=0;note=-1;velocity=0;if(delay)delay->prepare(rate);if(reverb)reverb->prepare(rate);if(echo)echo->prepare(rate);if(pitch)pitch->prepare(rate);if(loop)loop->prepare(rate);if(synth)synth->prepare(rate);if(crusher)crusher->prepare(rate);if(bassDrive)bassDrive->prepare(rate);if(width)width->prepare(rate);}
+ void prepare(double rate){fs=rate;mix=0;note=-1;velocity=0;if(delay)delay->prepare(rate);if(reverb)reverb->prepare(rate);if(echo)echo->prepare(rate);if(pitch)pitch->prepare(rate);if(loop)loop->prepare(rate);if(synth)synth->prepare(rate);if(crusher)crusher->prepare(rate);if(bassDrive)bassDrive->prepare(rate);if(width)width->prepare(rate);if(linkedCompressor)linkedCompressor->prepare(rate);}
  void configure(const AdvancedValues& v,float hostTempo=0) noexcept {
   values=v;auto tempo=[&](int i){return hostTempo>0?hostTempo:v[i];};
   switch(type){
@@ -37,6 +39,7 @@ public:
    case 36:{SequenceCrusher::Parameters p;p.enabled=true;p.bits=v[0];p.rate=v[1];p.cutoff=v[2];p.stepMs=sequenceStepMilliseconds(v[3],tempo(15),v[16],v[17]>.5f);p.depth=v[4];p.mix=v[5];p.mode=v[6];p.stutterMs=v[7];p.stutter=v[8];for(int i=0;i<6;++i)p.steps[i]=v[9+i];p.pitch=v[18]>.5f;crusher->configure(p);break;}
    case 37:bassDrive->configure(v[0],v[1],v[2],v[3],v[4]);break;
    case 38:width->configure(v[0],v[1],v[2],v[3]);break;
+   case 39:linkedCompressor->configure(v[0],v[1],v[2],v[3],v[4],v[5],v[6]);break;
   }
  }
  std::array<float,2> process(float l,float r) noexcept {
@@ -47,6 +50,7 @@ public:
   if(crusher)return crusher->process(l,r);
   if(bassDrive)return bassDrive->process(l,r);
   if(width)return width->process(l,r);
+  if(linkedCompressor)return linkedCompressor->process(l,r);
   return {l,r};
  }
  void command(unsigned bits)noexcept {if(loop)loop->command(bits);}
@@ -58,5 +62,6 @@ private:
  std::unique_ptr<IntervalEcho>pitch;std::unique_ptr<LayerLoom>loop;std::unique_ptr<TrackingSynth>synth;std::unique_ptr<SequenceCrusher>crusher;
  std::unique_ptr<BassParallelDrive> bassDrive;
  std::unique_ptr<StereoWidth> width;
+ std::unique_ptr<StereoLinkedCompressor> linkedCompressor;
 };
 }

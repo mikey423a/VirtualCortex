@@ -6,6 +6,9 @@ namespace vc {
 class PeakCompressor {
 public:
  float process(float x,float threshold,float ratio,float attack,float release,float makeup,float mix,float sampleRate) noexcept {
+  return x*gainForPeak(std::abs(x),threshold,ratio,attack,release,makeup,mix,sampleRate);
+ }
+ float gainForPeak(float peak,float threshold,float ratio,float attack,float release,float makeup,float mix,float sampleRate) noexcept {
   if(threshold!=threshold_||ratio!=ratio_||attack!=attack_||release!=release_||makeup!=makeup_||sampleRate!=fs_){
    threshold_=threshold;ratio_=ratio;attack_=attack;release_=release;makeup_=makeup;fs_=sampleRate;
    thresholdGain_=std::pow(10.f,(-48.f+48.f*threshold)/20.f);inverseRatio_=1.f/(1.f+19.f*ratio);
@@ -13,10 +16,10 @@ public:
    releaseCoefficient_=std::exp(-1.f/(sampleRate*(.01f+.99f*release)));
    makeupGain_=std::pow(10.f,24.f*makeup/20.f);
   }
-  const float peak=std::abs(x),coefficient=peak>envelope_?attackCoefficient_:releaseCoefficient_;
+  const float coefficient=peak>envelope_?attackCoefficient_:releaseCoefficient_;
   envelope_=coefficient*envelope_+(1.f-coefficient)*peak;
   const float gain=envelope_>thresholdGain_?std::pow(thresholdGain_/envelope_,1.f-inverseRatio_):1.f;
-  return x*((1.f-mix)+mix*gain*makeupGain_);
+  return (1.f-mix)+mix*gain*makeupGain_;
  }
 private:
  float threshold_=-1,ratio_=-1,attack_=-1,release_=-1,makeup_=-1,fs_=-1;

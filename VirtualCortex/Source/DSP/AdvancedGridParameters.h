@@ -3,7 +3,7 @@
 #include <cmath>
 #include <algorithm>
 namespace vc {
-inline constexpr int firstAdvanced=30,lastAdvanced=38,advancedCapacity=24;
+inline constexpr int firstAdvanced=30,lastAdvanced=39,advancedCapacity=24;
 inline constexpr bool isAdvanced(int type) noexcept {return type>=firstAdvanced&&type<=lastAdvanced;}
 struct AdvancedControl {const char* id;const char* label;float low,high,initial;bool toggle;};
 struct AdvancedDefinition {const char* name;int count;std::array<AdvancedControl,advancedCapacity> controls;};
@@ -137,6 +137,15 @@ inline constexpr std::array<AdvancedDefinition,lastAdvanced-firstAdvanced+1> adv
   {"swMonoBass","MONO BASS",0.f,1.f,0.f,false},
   {"swCrossover","BASS CROSSOVER (Hz)",40.f,500.f,160.f,false},
   {"swOutput","OUTPUT (dB)",-18.f,6.f,0.f,false},
+ }}},
+ {"Stereo Linked Compressor",7,{{
+  {"lcThreshold","THRESHOLD (dB)",-48.f,0.f,-18.f,false},
+  {"lcRatio","RATIO",1.f,20.f,4.f,false},
+  {"lcAttack","ATTACK (ms)",.1f,100.f,12.f,false},
+  {"lcRelease","RELEASE (ms)",10.f,1000.f,120.f,false},
+  {"lcMakeup","MAKEUP (dB)",0.f,24.f,0.f,false},
+  {"lcMix","MIX",0.f,1.f,1.f,false},
+  {"lcSidechain","DETECTOR HP (Hz, 0 = OFF)",0.f,300.f,0.f,false},
  }}},
 }};
 using AdvancedValues=std::array<float,advancedCapacity>;

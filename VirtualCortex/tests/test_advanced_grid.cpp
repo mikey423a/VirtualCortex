@@ -163,6 +163,60 @@ static void checkStereoWidth(double rate){
        "A mono grid must apply only the output trim");
  std::cout<<"STEREO_WIDTH rate="<<rate<<" low_side_ratio="<<low<<" high_side_ratio="<<high<<"\n";
 }
+static void checkStereoLinkedCompressor(double rate){
+ const int type=static_cast<int>(BlockType::StereoLinkedCompressor);
+ PortableAudioEngine engine;
+ SignalGrid grid;
+ check(grid.set(0,0,{BlockType::StereoLinkedCompressor,true}),"Linked Compressor type not registered");
+ engine.prepareAdvancedSlot(0,0,type);
+ check(engine.configure(grid,{true,false,false,false}),"Configure Linked Compressor");
+ auto p=advancedDefaults(type);
+ auto prepare=[&]{engine.prepare(rate,64);engine.configureAdvancedSlot(0,0,p,0.f);};
+ auto tick=[&](float l,float r){
+  std::array<float,2> frame{l,r};
+  check(engine.process(frame.data(),1,2),"Render Linked Compressor");
+  return frame;
+ };
+ prepare();
+ check(tick(.5f,.05f)==std::array<float,2>{.5f,.05f},"Attack must preserve the first sample under threshold");
+ std::array<float,2> output{};
+ for(int i=0;i<int(rate*.25);++i)output=tick(.5f,.05f);
+ const float expected=std::pow(std::pow(10.f,-18.f/20.f)/.5f,.75f);
+ check(std::abs(output[0]-.5f*expected)<2.e-5f&&std::abs(output[1]-.05f*expected)<2.e-6f,
+       "Peak transfer or stereo linking drifted");
+ output=tick(.05f,-.5f);
+ check(std::abs(output[0]-.05f*expected)<2.e-6f&&std::abs(output[1]+.5f*expected)<2.e-5f,
+       "The right channel must be able to trigger the linked gain");
+ check(tick(.05f,.05f)[1]<.03f,"Release should hold attenuation after a loud peak");
+ for(int i=0;i<int(rate*.5);++i)output=tick(.05f,.05f);
+ check(output==std::array<float,2>{.05f,.05f},"Release did not return to unity");
+
+ p[5]=0.f;prepare();
+ for(int i=0;i<int(rate*.15);++i)
+  check(tick(.5f,-.05f)==std::array<float,2>{.5f,-.05f},"Zero wet mix must pass dry audio exactly");
+ p[5]=.5f;prepare();
+ for(int i=0;i<int(rate*.25);++i)output=tick(.5f,.05f);
+ check(std::abs(output[0]-.25f*(1.f+expected))<2.e-5f,"Parallel compression blend is incorrect");
+
+ p[5]=1.f;
+ auto measure=[&](float cutoff){
+  p[6]=cutoff;prepare();
+  double wet=0.,dry=0.;
+  for(int i=0;i<int(rate*.5);++i){
+   const float input=.5f*std::sin(float(6.283185307179586*40.*i/rate));
+   const auto frame=tick(input,.05f);
+   if(i>=int(rate*.25)){wet+=frame[0]*frame[0];dry+=input*input;}
+  }
+  return std::sqrt(wet/dry);
+ };
+ const auto unfiltered=measure(0.f),filtered=measure(250.f);
+ check(unfiltered<.7&&filtered>.98,"Sidechain high-pass did not reduce low-frequency gain pumping");
+ prepare();
+ float mono=.05f;
+ check(engine.process(&mono,1,1)&&mono==.05f,"Mono grid should retain quiet unity");
+ std::cout<<"LINKED_COMP rate="<<rate<<" linked_gain="<<expected
+          <<" bass_rms_without_hp="<<unfiltered<<" bass_rms_with_hp="<<filtered<<"\n";
+}
 int main(){try{
  for(int type=firstAdvanced;type<=lastAdvanced;++type){
   PortableAudioEngine moved,reference;moved.prepare(8000);reference.prepare(8000);
@@ -187,6 +241,7 @@ int main(){try{
   checkGridTailDetail(rate);
   checkBassDrive(rate);
   checkStereoWidth(rate);
+  checkStereoLinkedCompressor(rate);
  }
- std::cout<<"PASS: all nine advanced types preserve sample-identical tails/state through moves\n";
+ std::cout<<"PASS: all ten advanced types preserve sample-identical tails/state through moves\n";
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
