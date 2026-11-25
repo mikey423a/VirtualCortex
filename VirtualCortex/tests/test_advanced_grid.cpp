@@ -217,6 +217,74 @@ static void checkStereoLinkedCompressor(double rate){
  std::cout<<"LINKED_COMP rate="<<rate<<" linked_gain="<<expected
           <<" bass_rms_without_hp="<<unfiltered<<" bass_rms_with_hp="<<filtered<<"\n";
 }
+static void checkHarmonicTremolo(double rate){
+ const int type=static_cast<int>(BlockType::HarmonicTremolo);
+ PortableAudioEngine engine;
+ SignalGrid grid;
+ check(grid.set(0,0,{BlockType::HarmonicTremolo,true}),"Harmonic Tremolo grid type not registered");
+ engine.prepareAdvancedSlot(0,0,type);
+ check(engine.configure(grid,{true,false,false,false}),"Configure Harmonic Tremolo");
+ auto settings=advancedDefaults(type);
+ auto prepare=[&](float tempo=0.f){
+  engine.prepare(rate,64);
+  engine.configureAdvancedSlot(0,0,settings,tempo);
+ };
+ auto tick=[&](float l,float r){
+  std::array<float,2> frame{l,r};
+  check(engine.process(frame.data(),1,2),"Render Harmonic Tremolo");
+  return frame;
+ };
+ settings[4]=0.f;
+ prepare();
+ for(int i=0;i<1000;++i){
+  const float x=.25f*std::sin(i*.038f);
+  check(tick(x,-.3f*x)==std::array<float,2>{x,-.3f*x},"Zero Mix must pass dry samples exactly");
+ }
+ settings[4]=1.f;settings[1]=0.f;
+ prepare();
+ check(tick(.2f,-.35f)==std::array<float,2>{.2f,-.35f},"Zero Depth altered the dry signal");
+ settings[0]=2.f;settings[1]=1.f;settings[3]=0.f;
+ auto bandContrast=[&](float frequency){
+  prepare();
+  double positive=0.,negative=0.;
+  for(int i=0;i<int(rate*.4);++i){
+   const double time=i/rate;
+   const float input=.2f*static_cast<float>(std::sin(6.283185307179586*frequency*time));
+   const auto frame=tick(input,0.f);
+   check(frame[1]==0.f,"Harmonic Tremolo leaked between channels");
+   if(std::abs(time-.125)<.0125)positive+=frame[0]*frame[0];
+   if(std::abs(time-.375)<.0125)negative+=frame[0]*frame[0];
+  }
+  return std::sqrt(positive/negative);
+ };
+ const auto low=bandContrast(80.f),high=bandContrast(6000.f);
+ check(low>7.&&high<.16,"Low and high bands did not alternate in opposite directions");
+
+ settings[3]=180.f;prepare();
+ std::array<float,2> split{};
+ for(int i=0;i<=int(rate*.125);++i)split=tick(.24f,.24f);
+ check(split[0]>.239f&&split[1]<.001f,"Stereo phase did not oppose the channels");
+ prepare();
+ float mono=0.f;
+ for(int i=0;i<=int(rate*.125);++i){
+  mono=.24f;
+  check(engine.process(&mono,1,1),"Render Harmonic Tremolo in mono");
+ }
+ check(mono>.239f,"Stereo phase must not cancel the mono modulation");
+ settings[5]=1.f;settings[6]=60.f;settings[7]=1.f;
+ auto quarterSecond=[&](float hostTempo){
+  prepare(hostTempo);
+  float out=0.f;
+  for(int i=0;i<=int(rate*.25);++i)out=tick(.24f,0.f)[0];
+  return out;
+ };
+ const float fallback=quarterSecond(0.f),synced=quarterSecond(120.f);
+ check(fallback>.239f&&std::abs(synced-.12f)<2.e-5f,"Host tempo or fallback rate did not drive the LFO");
+ engine.configureAdvancedSlot(0,0,settings,60.f);
+ check(std::abs(tick(.24f,0.f)[0]-synced)<.0002f,"Tempo change reset LFO phase");
+ std::cout<<"HARMONIC_TREMOLO rate="<<rate<<" low_phase_ratio="<<low<<" high_phase_ratio="<<high
+          <<" fallback_sample="<<fallback<<" host_sync_sample="<<synced<<"\n";
+}
 int main(){try{
  for(int type=firstAdvanced;type<=lastAdvanced;++type){
   PortableAudioEngine moved,reference;moved.prepare(8000);reference.prepare(8000);
@@ -242,6 +310,7 @@ int main(){try{
   checkBassDrive(rate);
   checkStereoWidth(rate);
   checkStereoLinkedCompressor(rate);
+  checkHarmonicTremolo(rate);
  }
- std::cout<<"PASS: all ten advanced types preserve sample-identical tails/state through moves\n";
+ std::cout<<"PASS: all eleven advanced types preserve sample-identical tails/state through moves\n";
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

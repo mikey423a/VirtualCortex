@@ -69,6 +69,7 @@ juce::Colour CortexBlockButton::colourFor(int type){
  if(type==static_cast<int>(vc::BlockType::BassParallelDrive))return juce::Colour(0xffe09956);
  if(type==static_cast<int>(vc::BlockType::StereoWidth))return juce::Colour(0xff79bbfa);
  if(type==static_cast<int>(vc::BlockType::StereoLinkedCompressor))return juce::Colour(0xffe6ad55);
+ if(type==static_cast<int>(vc::BlockType::HarmonicTremolo))return juce::Colour(0xffab7af0);
  if(vc::isAdvanced(type))type-=7;
  const juce::uint32 values[]={0xff41454a,0xffd8a944,0xfff25562,0xff57d3bf,0xff4097ef,0xff43d8c9,0xff61fbd8,0xff9265ff,0xffe6ad55,0xffee8641,0xffe6546d,0xffb68af5,0xff829cff,0xffda88de,0xffd8bf55,0xff64bed6,0xffae81ed,0xffe28aaf,0xffa0b99c,0xff6fb8df,0xff75a5ec,0xff6bdbcb,0xffa0a7ad,0xff61fbd8,0xff61fbd8,0xffd8a944,0xffd8a944,0xff749bff,0xffeac967,0xff63dab5};
  return juce::Colour(values[juce::jlimit(0,29,type)]);
@@ -103,6 +104,19 @@ void CortexBlockButton::drawIcon(juce::Graphics& g,juce::Rectangle<float> r,int 
  }
  if(type==36){
   const float heights[]={4,12,7,17};for(int i=0;i<4;++i)g.drawRect(cx+(i*5-9)*u,cy+(9-heights[i])*u,3*u,heights[i]*u,1.2f);return;
+ }
+ if(type==static_cast<int>(vc::BlockType::HarmonicTremolo)){
+  juce::Path waves;
+  for(float direction:{-1.f,1.f}){
+   for(int i=0;i<=20;++i){
+    const float position=i/20.f;
+    const float x=cx+(20.f*position-10.f)*u;
+    const float y=cy+direction*(4.f+2.9f*std::sin(6.2831853f*position))*u;
+    if(i==0)waves.startNewSubPath(x,y);else waves.lineTo(x,y);
+   }
+  }
+  g.strokePath(waves,juce::PathStrokeType(1.4f*u));
+  return;
  }
  if(type==static_cast<int>(vc::BlockType::StereoWidth)){
   g.drawLine(cx,cy-8*u,cx,cy+8*u,1.2f*u);
@@ -670,7 +684,7 @@ juce::StringArray VirtualCortexEditor::deviceNames() const{
  case 28:return {"Prism lead","Sub bass"};
  case 29:return {"Digital staircase","Filter stutter","Octave steps"};
  case 26:return {"Interval staircase","Octave wander"};
- case 32:case 33:case 34:case 35:case 36:case 37:case 38:case 39:return {"Place device in selected slot"};
+ case 32:case 33:case 34:case 35:case 36:case 37:case 38:case 39:case 40:return {"Place device in selected slot"};
  case 31:return {"Place stereo reverb in selected slot"};
  case 30:return {"Place stereo delay in selected slot"};
  case 27:return {"Session looper"};

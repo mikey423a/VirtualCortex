@@ -9,6 +9,7 @@
 #include "BassParallelDrive.h"
 #include "StereoWidth.h"
 #include "StereoLinkedCompressor.h"
+#include "HarmonicTremolo.h"
 #include <memory>
 namespace vc {
 // One independently owned effect per slot. Construction/prepare/destruction are
@@ -22,10 +23,11 @@ public:
    case 37:bassDrive=std::make_unique<BassParallelDrive>();break;
    case 38:width=std::make_unique<StereoWidth>();break;
    case 39:linkedCompressor=std::make_unique<StereoLinkedCompressor>();break;
+   case 40:harmonicTremolo=std::make_unique<HarmonicTremolo>();break;
   }
  }
  int kind()const noexcept{return type;}
- void prepare(double rate){fs=rate;mix=0;note=-1;velocity=0;if(delay)delay->prepare(rate);if(reverb)reverb->prepare(rate);if(echo)echo->prepare(rate);if(pitch)pitch->prepare(rate);if(loop)loop->prepare(rate);if(synth)synth->prepare(rate);if(crusher)crusher->prepare(rate);if(bassDrive)bassDrive->prepare(rate);if(width)width->prepare(rate);if(linkedCompressor)linkedCompressor->prepare(rate);}
+ void prepare(double rate){fs=rate;mix=0;note=-1;velocity=0;if(delay)delay->prepare(rate);if(reverb)reverb->prepare(rate);if(echo)echo->prepare(rate);if(pitch)pitch->prepare(rate);if(loop)loop->prepare(rate);if(synth)synth->prepare(rate);if(crusher)crusher->prepare(rate);if(bassDrive)bassDrive->prepare(rate);if(width)width->prepare(rate);if(linkedCompressor)linkedCompressor->prepare(rate);if(harmonicTremolo)harmonicTremolo->prepare(rate);}
  void configure(const AdvancedValues& v,float hostTempo=0) noexcept {
   values=v;auto tempo=[&](int i){return hostTempo>0?hostTempo:v[i];};
   switch(type){
@@ -40,9 +42,13 @@ public:
    case 37:bassDrive->configure(v[0],v[1],v[2],v[3],v[4]);break;
    case 38:width->configure(v[0],v[1],v[2],v[3]);break;
    case 39:linkedCompressor->configure(v[0],v[1],v[2],v[3],v[4],v[5],v[6]);break;
+   case 40:{
+    const float rateHz=v[5]>.5f?1000.f/sequenceStepMilliseconds(0.f,tempo(6),v[7],true):v[0];
+    harmonicTremolo->configure(rateHz,v[1],v[2],v[3],v[4]);break;
+   }
   }
  }
- std::array<float,2> process(float l,float r) noexcept {
+ std::array<float,2> process(float l,float r,bool stereo=true) noexcept {
   if(delay)return delay->process(l,r);if(reverb)return reverb->process(l,r);
   if(echo){const auto wet=echo->process((l+r)*.5f);mix+=float(1.-std::exp(-1./(fs*.01)))*(values[16]-mix);return {l*(1-mix)+wet[0]*mix,r*(1-mix)+wet[1]*mix};}
   if(pitch)return pitch->process(l,r);if(loop)return loop->process(l,r);
@@ -51,6 +57,7 @@ public:
   if(bassDrive)return bassDrive->process(l,r);
   if(width)return width->process(l,r);
   if(linkedCompressor)return linkedCompressor->process(l,r);
+  if(harmonicTremolo)return harmonicTremolo->process(l,r,stereo);
   return {l,r};
  }
  void command(unsigned bits)noexcept {if(loop)loop->command(bits);}
@@ -63,5 +70,6 @@ private:
  std::unique_ptr<BassParallelDrive> bassDrive;
  std::unique_ptr<StereoWidth> width;
  std::unique_ptr<StereoLinkedCompressor> linkedCompressor;
+ std::unique_ptr<HarmonicTremolo> harmonicTremolo;
 };
 }

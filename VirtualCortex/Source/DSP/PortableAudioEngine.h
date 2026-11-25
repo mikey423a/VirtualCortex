@@ -223,9 +223,9 @@ public:
   if (!samples || (channels != 1 && channels != 2) || !ready()) return false;
   for (std::size_t i=0;i<frames;++i) {
    const std::array<float,2> input{samples[i*channels],channels==2?samples[i*channels+1]:0.f};
-   auto advanced=[&](std::size_t row,std::size_t col,float l,float r){
+   auto advanced=[&](std::size_t row,std::size_t col,float l,float r,bool stereo){
     auto& effect=*advancedSlots_[row][col];
-    const auto frame=effect.process(l,r);
+    const auto frame=effect.process(l,r,stereo);
     // A disabled row can still be fading in Custom mode. Its MIDI is off immediately.
     if(midi&&effect.kind()==35&&routing_.laneEnabled(row))
      midi(midiContext,row,col,effect.midiNote(),effect.midiVelocity(),i);
@@ -233,7 +233,7 @@ public:
    };
    auto mono=[&](std::size_t c,std::size_t row,std::size_t col,BlockType block,float x) noexcept {
     if(block==BlockType::Amp&&liveAmps_[row][col])return liveAmps_[row][col]->process(c,x);
-    if(isAdvanced((int)block)&&advancedSlots_[row][col]){auto frame=advanced(row,col,x,x);return (frame[0]+frame[1])*.5f;}
+    if(isAdvanced((int)block)&&advancedSlots_[row][col]){auto frame=advanced(row,col,x,x,false);return (frame[0]+frame[1])*.5f;}
     if(block==BlockType::GridStereoReverb&&reverbSlots_[row][col]){auto frame=reverbSlots_[row][col]->process(x,x);return (frame[0]+frame[1])*.5f;}
     if(block==BlockType::GridStereoDelay&&stereoSlots_[row][col]){auto frame=stereoSlots_[row][col]->process(x,x);return (frame[0]+frame[1])*.5f;}
     return apply((*state_)[row][col][c],parameters_[row][col],(*irs_)[row][col],(*neural_)[row][col],block,x);
@@ -241,11 +241,11 @@ public:
    const auto result=mode==ParallelGrid::Mode::DualMono?routing_.processFrame(input,mode,mono):
     routing_.processStereoFrame(input,mode,[&](std::size_t row,std::size_t col,BlockType block,std::array<float,2> frame) noexcept {
      if(isAdvanced((int)block)&&advancedSlots_[row][col]){
-      if(channels==1&&(block==BlockType::StereoWidth||block==BlockType::StereoLinkedCompressor)){
+      if(channels==1&&(block==BlockType::StereoWidth||block==BlockType::StereoLinkedCompressor||block==BlockType::HarmonicTremolo)){
        frame[0]=mono(0,row,col,block,frame[0]);
        return frame;
       }
-      return advanced(row,col,frame[0],frame[1]);
+      return advanced(row,col,frame[0],frame[1],true);
      }
      if(block==BlockType::GridStereoReverb&&reverbSlots_[row][col])return reverbSlots_[row][col]->process(frame[0],frame[1]);
      if(block==BlockType::GridStereoDelay&&stereoSlots_[row][col])return stereoSlots_[row][col]->process(frame[0],frame[1]);

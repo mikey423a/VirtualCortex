@@ -3,7 +3,7 @@
 #include <cmath>
 #include <algorithm>
 namespace vc {
-inline constexpr int firstAdvanced=30,lastAdvanced=39,advancedCapacity=24;
+inline constexpr int firstAdvanced=30,lastAdvanced=40,advancedCapacity=24;
 inline constexpr bool isAdvanced(int type) noexcept {return type>=firstAdvanced&&type<=lastAdvanced;}
 struct AdvancedControl {const char* id;const char* label;float low,high,initial;bool toggle;};
 struct AdvancedDefinition {const char* name;int count;std::array<AdvancedControl,advancedCapacity> controls;};
@@ -146,6 +146,16 @@ inline constexpr std::array<AdvancedDefinition,lastAdvanced-firstAdvanced+1> adv
   {"lcMakeup","MAKEUP (dB)",0.f,24.f,0.f,false},
   {"lcMix","MIX",0.f,1.f,1.f,false},
   {"lcSidechain","DETECTOR HP (Hz, 0 = OFF)",0.f,300.f,0.f,false},
+ }}},
+ {"Harmonic Tremolo",8,{{
+  {"htRate","MANUAL RATE (Hz)",.1f,16.f,3.5f,false},
+  {"htDepth","DEPTH",0.f,1.f,.65f,false},
+  {"htCrossover","CROSSOVER (Hz)",120.f,2400.f,700.f,false},
+  {"htPhase","STEREO PHASE (deg)",0.f,180.f,90.f,false},
+  {"htMix","MIX",0.f,1.f,1.f,false},
+  {"htSync","TEMPO SYNC",0.f,1.f,0.f,true},
+  {"htBpm","FALLBACK BPM",20.f,300.f,120.f,false},
+  {"htBeats","BEATS PER CYCLE",.125f,4.f,1.f,false},
  }}},
 }};
 using AdvancedValues=std::array<float,advancedCapacity>;
