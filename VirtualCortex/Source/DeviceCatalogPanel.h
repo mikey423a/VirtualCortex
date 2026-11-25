@@ -1,6 +1,7 @@
 #pragma once
 #include <JuceHeader.h>
 #include "DeviceCatalogData.h"
+#include "DSP/SignalGrid.h"
 #include <functional>
 #include <vector>
 
@@ -76,6 +77,8 @@ private:
   const std::array<std::pair<const char*,const char*>,6> fields{{{"Based on",e->basedOn},{"Added in CorOS",e->added},{"Previous name",e->previous},{"Updated in CorOS",e->updated},{"Replaces",e->replaces},{"Required plugin",e->plugin}}};
   for(const auto& f:fields)if(text(f.second).isNotEmpty())info+=text(f.first)+": "+text(f.second)+"\n";
   if(e->announced)info+="\nSource status: announced, not yet released.\n";
+  if(e->implementationType==static_cast<int>(vc::BlockType::BassParallelDrive))
+   info+="\nSplit-band overdrive with a clean low band, adjustable crossover, drive blend and level trims.\n";
   if(e->implementationType==28||e->implementationType==29)info+="\nPlacement: global input processor.\n";
   else if(e->implementationType>=23&&e->implementationType<=27)info+="\nPlacement: global post-chain processor.\n";
   else if(e->implementationType>0)info+="\nAction adds this original processor to the selected grid slot. Enable GRID ENGINE to hear grid processing.\n";

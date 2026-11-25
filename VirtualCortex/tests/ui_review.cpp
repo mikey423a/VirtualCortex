@@ -31,7 +31,7 @@ int main(int argc,char** argv){
    auto* openCatalog=dynamic_cast<juce::Button*>(editor->findChildWithID("catalog-toggle"));
    auto* catalog=dynamic_cast<DeviceCatalogPanel*>(editor->findChildWithID("device-catalog-panel"));
    require(openCatalog&&catalog&&!catalog->isVisible(),"Catalog must start hidden");
-   openCatalog->onClick();require(catalog->isVisible()&&catalog->visibleEntryCount()==724,"Catalog is incomplete");
+   openCatalog->onClick();require(catalog->isVisible()&&catalog->visibleEntryCount()==725,"Catalog is incomplete");
    auto* search=dynamic_cast<juce::TextEditor*>(catalog->findChildWithID("catalog-search"));
    auto* availability=dynamic_cast<juce::ComboBox*>(catalog->findChildWithID("catalog-availability"));
    auto* section=dynamic_cast<juce::ComboBox*>(catalog->findChildWithID("catalog-section"));
@@ -43,12 +43,16 @@ int main(int argc,char** argv){
    action->onClick();require(chosen==-1,"Unavailable model invoked insertion");
    capture("catalog-reference-1184x864.png",1184,864);
    query("Marshall JCM800");require(catalog->visibleEntryCount()>0&&catalog->selectedPlayableType()==0,"Gear search requires trademark symbols");
-   query("");availability->setSelectedId(2,juce::sendNotificationSync);require(catalog->visibleEntryCount()==35,"Original count incorrect");
+   query("");availability->setSelectedId(2,juce::sendNotificationSync);require(catalog->visibleEntryCount()==36,"Original count incorrect");
    query("Bit-crusher");require(catalog->visibleEntryCount()==1&&action->isEnabled(),"Working original cannot be selected");
    action->onClick();require(chosen==15,"Original action routed to wrong processor");
    query("Four-head Echo");action->onClick();require(chosen==25,"Post-chain action routed to wrong processor");
    query("Grid Stereo Delay");action->onClick();require(chosen==30,"Grid delay catalog insertion failed");
    query("Grid Stereo Reverb");action->onClick();require(chosen==31,"Grid reverb catalog insertion failed");
+   query("Bass Parallel Drive");
+   require(catalog->visibleEntryCount()==1&&action->isEnabled(),"Bass Parallel Drive absent from playable catalog");
+   action->onClick();
+   require(chosen==static_cast<int>(vc::BlockType::BassParallelDrive),"Bass Drive catalog action routed to wrong processor");
    query("");availability->setSelectedId(4,juce::sendNotificationSync);require(catalog->visibleEntryCount()==57&&!action->isEnabled(),"Announced entries not isolated");
    availability->setSelectedId(3,juce::sendNotificationSync);require(catalog->visibleEntryCount()==632,"Released reference count incorrect");
    availability->setSelectedId(1,juce::sendNotificationSync);
@@ -290,7 +294,7 @@ int main(int argc,char** argv){
   {
    auto* menu=dynamic_cast<juce::ComboBox*>(editor->findChildWithID("device-category"));
    auto* panel=editor->findChildWithID("advanced-grid-editor");
-   for(int type=30;type<=36;++type){
+   for(int type=vc::firstAdvanced;type<=vc::lastAdvanced;++type){
     editor->selectSlot(2,7);menu->setSelectedId(type,juce::sendNotificationSync);
     dynamic_cast<juce::Button*>(editor->findChildWithID("device-0"))->onClick();
     require((int)processor->getEditableGrid().get(2,7)->type==type,"Advanced insertion failed");
@@ -744,6 +748,31 @@ int main(int argc,char** argv){
    require(gate->tileBounds().getWidth()>=60.f,"Vibrato did not reserve room for the grid");
    require(vibratoDetail->getBoundsInParent().getBottom()<=vibratoRate->getBoundsInParent().getY(),
            "Vibrato header overlaps the controls");
+  }
+  {
+   auto* catalogToggle=dynamic_cast<juce::Button*>(editor->findChildWithID("catalog-toggle"));
+   auto* catalog=editor->findChildWithID("device-catalog-panel");
+   require(catalogToggle&&catalog,"Bass Drive catalog fixture missing");
+   auto* search=dynamic_cast<juce::TextEditor*>(catalog->findChildWithID("catalog-search"));
+   auto* section=dynamic_cast<juce::ComboBox*>(catalog->findChildWithID("catalog-section"));
+   require(search&&section,"Bass Drive catalog search controls missing");
+   editor->selectSlot(3,6);
+   catalogToggle->onClick();
+   section->setSelectedId(1,juce::sendNotificationSync);
+   search->setText("Bass Parallel Drive",false);search->onTextChange();
+   auto* add=dynamic_cast<juce::Button*>(catalog->findChildWithID("catalog-action"));
+   require(add&&add->isEnabled(),"Bass Drive insert action unavailable");
+   add->onClick();
+   require(processor->getEditableGrid().get(3,6)->type==vc::BlockType::BassParallelDrive&&!catalog->isVisible(),
+           "Bass Drive failed to insert into the selected grid slot");
+   auto* controls=editor->findChildWithID("advanced-grid-editor");
+   require(controls&&controls->isVisible(),"Bass Drive editor did not open");
+   auto* blend=dynamic_cast<juce::Slider*>(controls->findChildWithID("advanced-bdBlend"));
+   require(blend&&blend->isVisible(),"Bass Drive Blend control missing");
+   blend->setValue(.7,juce::sendNotificationSync);
+   require(std::abs(processor->getAdvancedValues(3,6)[2]-.7f)<.001f,"Bass Drive Blend control failed to bind");
+   capture("bass-parallel-drive-2560x1440.png",2560,1440);
+   capture("bass-parallel-drive-822x600.png",822,600);
   }
   editor.reset();processor->releaseResources();
   std::cout<<"PASS: native editor snapshots at three sizes, control binding, insertion and bypass\n";

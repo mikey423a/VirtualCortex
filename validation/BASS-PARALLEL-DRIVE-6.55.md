@@ -1,0 +1,11 @@
+# 6.55 Bass Parallel Drive
+
+Bass Parallel Drive is an original stereo grid effect. It splits each channel into a clean low band and a driven high band, then recombines them. Select a grid slot, open **Catalog**, search for **Bass Parallel Drive**, and add the processor to the selected slot. Use **Grid Engine** to hear the grid. The block exposes Crossover, Drive, Drive Blend, Bass Level, and Output. Parameters belong to the slot and use the same recall and movement paths as the other advanced grid effects.
+
+The crossover uses two cascaded high-pass sections and a complementary clean path. Drive is an odd soft clip whose gain is adjustable from 0 to 36 dB. Coefficients are cached between edits and smoothed in the render path. The dry blend passes samples exactly with both trims at unity. The catalog now has 36 playable entries including grid and global placements, plus 689 reference entries from the existing snapshot. The snapshot hash and reference identities match the preceding candidate.
+
+All 31 portable C++ tests passed. The new device passed channel isolation, unity dry blend, level trims, smoothed automation, sample-identical state across a slot move, and grid type serialization. At 44.1, 48, and 96 kHz a 40 Hz sine kept its fundamental within 0.007 of the 0.18 input amplitude. At 48 kHz, the 800 Hz fixture had a third harmonic amplitude of 0.0240 versus 0.00000875 for the 40 Hz fixture with the crossover at 360 Hz, 12 dB Drive and full Drive Blend. These measurements describe the supplied fixtures. Musical listening and aliasing evaluation remain open. The advanced-grid target passed ASan and UBSan with leak detection disabled.
+
+Catalog generation, identity and availability checks passed locally. The Python importer fixture still needs its Beautiful Soup dependency on the Windows runner. The native suite covers catalog search and insertion, visible parameter binding, scene/preset recall, slot movement, and the existing callback allocation check. Windows execution and screenshot review at 2560 × 1440 and 822 × 600 are pending.
+
+This source candidate is off the Windows build branches. The December 1 Actions reset remains the planned point for the next Windows build. Version 6.54 remains the latest verified installer. Windows 11 Anubis testing and subjective quality review remain user-side.

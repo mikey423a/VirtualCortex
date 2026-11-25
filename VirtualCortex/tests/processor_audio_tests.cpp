@@ -254,13 +254,15 @@ int runProcessorAudioTests(){
    check(q->getEditableGrid().get(3,7)->type==vc::BlockType::Delay,"Moved device not saved");
   }
   {
-   for(int type=30;type<=36;++type){
+   for(int type=vc::firstAdvanced;type<=vc::lastAdvanced;++type){
     auto p=std::make_unique<VirtualCortexProcessor>();prepare(*p);grid(*p,(vc::BlockType)type);
     p->setGridBlock(0,1,{(vc::BlockType)type,true});const auto untouched=p->getAdvancedValues(0,1);
     const auto& def=vc::advancedDefinitions[type-30];
     for(int i=0;i<def.count;++i){
-     auto* global=p->parameters.getParameter(def.controls[i].id);check(global!=nullptr,"Advanced control metadata missing");
-     check(std::abs(global->convertFrom0to1(global->getDefaultValue())-def.controls[i].initial)<.01f,"Advanced default differs from existing effect");
+     if(type!=static_cast<int>(vc::BlockType::BassParallelDrive)){
+      auto* global=p->parameters.getParameter(def.controls[i].id);check(global!=nullptr,"Advanced control metadata missing");
+      check(std::abs(global->convertFrom0to1(global->getDefaultValue())-def.controls[i].initial)<.01f,"Advanced default differs from existing effect");
+     }
      const float v=def.controls[i].toggle?1.f:def.controls[i].low+.37f*(def.controls[i].high-def.controls[i].low);
      check(p->setAdvancedValue(0,0,i,v),"Full advanced parameter write rejected");
     }
@@ -271,6 +273,7 @@ int runProcessorAudioTests(){
     p->setAdvancedValue(2,7,0,def.controls[0].initial);p->recallScene(0);
     check(p->getAdvancedValues(2,7)==values,"Advanced scene did not follow move");
     auto saved=state(*p);auto q=std::make_unique<VirtualCortexProcessor>();prepare(*q);restore(*q,saved);
+    check(q->getEditableGrid().get(2,7)->type==static_cast<vc::BlockType>(type),"Advanced preset lost device type");
     for(int i=0;i<def.count;++i)check(std::abs(q->getAdvancedValues(2,7)[i]-values[i])<.01f,"Advanced preset lost full settings");
     q->setGridLaneEnabled(2,true); // Exercise all parameters and callbacks, including MIDI with preallocated output.
     juce::AudioBuffer<float> b(2,128);juce::MidiBuffer midi;midi.ensureSize(16384);

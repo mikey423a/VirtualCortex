@@ -66,6 +66,7 @@ void CortexLookAndFeel::drawRotarySlider(juce::Graphics& g,int x,int y,int w,int
 }
 CortexBlockButton::CortexBlockButton():juce::Button("Signal slot"){setWantsKeyboardFocus(true);}
 juce::Colour CortexBlockButton::colourFor(int type){
+ if(type==static_cast<int>(vc::BlockType::BassParallelDrive))return juce::Colour(0xffe09956);
  if(vc::isAdvanced(type))type-=7;
  const juce::uint32 values[]={0xff41454a,0xffd8a944,0xfff25562,0xff57d3bf,0xff4097ef,0xff43d8c9,0xff61fbd8,0xff9265ff,0xffe6ad55,0xffee8641,0xffe6546d,0xffb68af5,0xff829cff,0xffda88de,0xffd8bf55,0xff64bed6,0xffae81ed,0xffe28aaf,0xffa0b99c,0xff6fb8df,0xff75a5ec,0xff6bdbcb,0xffa0a7ad,0xff61fbd8,0xff61fbd8,0xffd8a944,0xffd8a944,0xff749bff,0xffeac967,0xff63dab5};
  return juce::Colour(values[juce::jlimit(0,29,type)]);
@@ -100,6 +101,16 @@ void CortexBlockButton::drawIcon(juce::Graphics& g,juce::Rectangle<float> r,int 
  }
  if(type==36){
   const float heights[]={4,12,7,17};for(int i=0;i<4;++i)g.drawRect(cx+(i*5-9)*u,cy+(9-heights[i])*u,3*u,heights[i]*u,1.2f);return;
+ }
+ if(type==static_cast<int>(vc::BlockType::BassParallelDrive)){
+  g.drawLine(cx-10*u,cy-5*u,cx+10*u,cy-5*u,1.4f*u);
+  juce::Path drive;
+  drive.startNewSubPath(cx-10*u,cy+8*u);
+  drive.lineTo(cx-5*u,cy+8*u);
+  drive.lineTo(cx+3*u,cy+1*u);
+  drive.lineTo(cx+10*u,cy+1*u);
+  g.strokePath(drive,juce::PathStrokeType(1.4f*u));
+  return;
  }
  if(type==0){g.drawLine(cx-5*u,cy,cx+5*u,cy,1.2f);g.drawLine(cx,cy-5*u,cx,cy+5*u,1.2f);return;}
  // Render compact effect silhouettes at every grid and sidebar scale.
@@ -324,7 +335,7 @@ VirtualCortexEditor::VirtualCortexEditor(VirtualCortexProcessor& p):AudioProcess
  editorsButton.setComponentID("editors-toggle");editorsButton.onClick=[this]{setEditorsVisible(!editorsVisible);};addAndMakeVisible(editorsButton);
  trackingPageButton.setComponentID("tracking-page");trackingPageButton.onClick=[this]{trackingPage=1-trackingPage;lastView=-1;updateView();};addAndMakeVisible(trackingPageButton);
  addChildComponent(advancedEditor);
- categoryBox.setComponentID("device-category");for(int type=1;type<=36;++type)categoryBox.addItem(CortexBlockButton::nameFor(type),type);categoryBox.setSelectedId(browserType,juce::dontSendNotification);categoryBox.onChange=[this]{browserType=categoryBox.getSelectedId();variant=0;masterPage=browserType>=22;lastView=-1;updateView();};addAndMakeVisible(categoryBox);
+ categoryBox.setComponentID("device-category");for(int type=1;type<=vc::lastAdvanced;++type)categoryBox.addItem(CortexBlockButton::nameFor(type),type);categoryBox.setSelectedId(browserType,juce::dontSendNotification);categoryBox.onChange=[this]{browserType=categoryBox.getSelectedId();variant=0;masterPage=browserType>=22;lastView=-1;updateView();};addAndMakeVisible(categoryBox);
  for(int i=0;i<4;++i){auto& b=echoPages[i];b.setButtonText("HEAD "+juce::String(i+1));b.setComponentID("echo-head-"+juce::String(i));b.onClick=[this,i]{echoPage=i;lastView=-1;updateView();};addChildComponent(b);}
  const char* loopNames[]={"REC / DUB","STOP","PLAY","UNDO","REDO","CLEAR"};const unsigned commands[]={1,2,4,8,16,32};for(int i=0;i<6;++i){auto& b=loopButtons[i];b.setButtonText(loopNames[i]);b.setComponentID("loop-command-"+juce::String(i));const auto command=commands[i];b.onClick=[this,command]{if(command==1||command==4)processor.parameters.getParameter("llOn")->setValueNotifyingHost(1.f);processor.loopCommand(command);};addChildComponent(b);}
  const char* reverbNames[]={"SPACE","TONE / MOD","OUTPUT / DYNAMICS"};for(int i=0;i<3;++i){auto& button=reverbPages[(std::size_t)i];button.setButtonText(reverbNames[i]);button.setComponentID("stereo-page-reverb-"+juce::String(i));button.onClick=[this,i]{reverbPage=i;lastView=-1;updateView();};addChildComponent(button);}
@@ -647,7 +658,7 @@ juce::StringArray VirtualCortexEditor::deviceNames() const{
  case 28:return {"Prism lead","Sub bass"};
  case 29:return {"Digital staircase","Filter stutter","Octave steps"};
  case 26:return {"Interval staircase","Octave wander"};
- case 32:case 33:case 34:case 35:case 36:return {"Place device in selected slot"};
+ case 32:case 33:case 34:case 35:case 36:case 37:return {"Place device in selected slot"};
  case 31:return {"Place stereo reverb in selected slot"};
  case 30:return {"Place stereo delay in selected slot"};
  case 27:return {"Session looper"};

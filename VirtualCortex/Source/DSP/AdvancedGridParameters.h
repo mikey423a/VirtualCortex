@@ -3,11 +3,11 @@
 #include <cmath>
 #include <algorithm>
 namespace vc {
-inline constexpr int firstAdvanced=30,lastAdvanced=36,advancedCapacity=24;
+inline constexpr int firstAdvanced=30,lastAdvanced=37,advancedCapacity=24;
 inline constexpr bool isAdvanced(int type) noexcept {return type>=firstAdvanced&&type<=lastAdvanced;}
 struct AdvancedControl {const char* id;const char* label;float low,high,initial;bool toggle;};
 struct AdvancedDefinition {const char* name;int count;std::array<AdvancedControl,advancedCapacity> controls;};
-inline constexpr std::array<AdvancedDefinition,7> advancedDefinitions{{
+inline constexpr std::array<AdvancedDefinition,lastAdvanced-firstAdvanced+1> advancedDefinitions{{
  {"Grid Stereo Delay",22,{{
   {"sdTimeL","LEFT TIME (ms)",1.0f,16000.0f,320.0f,false},
   {"sdTimeR","RIGHT TIME (ms)",1.0f,16000.0f,480.0f,false},
@@ -124,6 +124,13 @@ inline constexpr std::array<AdvancedDefinition,7> advancedDefinitions{{
   {"scBeats","STEP BEATS",0.125f,4.f,0.25f,false},
   {"scSync","TEMPO SYNC",0.f,1.f,0.f,true},
   {"scPitch","PITCH SEQUENCE",0.f,1.f,0.f,true},
+ }}},
+ {"Bass Parallel Drive",5,{{
+  {"bdCrossover","CROSSOVER (Hz)",40.f,700.f,220.f,false},
+  {"bdDrive","DRIVE (dB)",0.f,36.f,12.f,false},
+  {"bdBlend","DRIVE BLEND",0.f,1.f,.5f,false},
+  {"bdBass","BASS LEVEL (dB)",-12.f,12.f,0.f,false},
+  {"bdOutput","OUTPUT (dB)",-18.f,6.f,0.f,false},
  }}},
 }};
 using AdvancedValues=std::array<float,advancedCapacity>;

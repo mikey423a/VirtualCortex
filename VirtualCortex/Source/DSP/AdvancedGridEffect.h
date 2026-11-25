@@ -6,6 +6,7 @@
 #include "CreativeEffects.h"
 #include "TrackingEffects.h"
 #include "SequenceTempo.h"
+#include "BassParallelDrive.h"
 #include <memory>
 namespace vc {
 // One independently owned effect per slot. Construction/prepare/destruction are
@@ -15,10 +16,12 @@ public:
  explicit AdvancedGridEffect(int kind):type(kind){
   switch(type){case 30:delay=std::make_unique<StereoDelay>();break;case 31:reverb=std::make_unique<StereoReverb>();break;
    case 32:echo=std::make_unique<MultiHeadEcho>();break;case 33:pitch=std::make_unique<IntervalEcho>();break;
-   case 34:loop=std::make_unique<LayerLoom>();break;case 35:synth=std::make_unique<TrackingSynth>();break;case 36:crusher=std::make_unique<SequenceCrusher>();break;}
+   case 34:loop=std::make_unique<LayerLoom>();break;case 35:synth=std::make_unique<TrackingSynth>();break;case 36:crusher=std::make_unique<SequenceCrusher>();break;
+   case 37:bassDrive=std::make_unique<BassParallelDrive>();break;
+  }
  }
  int kind()const noexcept{return type;}
- void prepare(double rate){fs=rate;mix=0;note=-1;velocity=0;if(delay)delay->prepare(rate);if(reverb)reverb->prepare(rate);if(echo)echo->prepare(rate);if(pitch)pitch->prepare(rate);if(loop)loop->prepare(rate);if(synth)synth->prepare(rate);if(crusher)crusher->prepare(rate);}
+ void prepare(double rate){fs=rate;mix=0;note=-1;velocity=0;if(delay)delay->prepare(rate);if(reverb)reverb->prepare(rate);if(echo)echo->prepare(rate);if(pitch)pitch->prepare(rate);if(loop)loop->prepare(rate);if(synth)synth->prepare(rate);if(crusher)crusher->prepare(rate);if(bassDrive)bassDrive->prepare(rate);}
  void configure(const AdvancedValues& v,float hostTempo=0) noexcept {
   values=v;auto tempo=[&](int i){return hostTempo>0?hostTempo:v[i];};
   switch(type){
@@ -30,6 +33,7 @@ public:
    case 34:loop->configure(v[0],v[1],v[2],v[3]>.5f,true);break;
    case 35:{TrackingSynth::Parameters p;p.enabled=true;p.mix=v[0];p.transpose=v[1];p.detune=v[2];p.cutoff=v[3];p.resonance=v[4];p.attack=v[5];p.release=v[6];p.glide=v[7];p.wave=v[8];p.gate=v[9];synth->configure(p);break;}
    case 36:{SequenceCrusher::Parameters p;p.enabled=true;p.bits=v[0];p.rate=v[1];p.cutoff=v[2];p.stepMs=sequenceStepMilliseconds(v[3],tempo(15),v[16],v[17]>.5f);p.depth=v[4];p.mix=v[5];p.mode=v[6];p.stutterMs=v[7];p.stutter=v[8];for(int i=0;i<6;++i)p.steps[i]=v[9+i];p.pitch=v[18]>.5f;crusher->configure(p);break;}
+   case 37:bassDrive->configure(v[0],v[1],v[2],v[3],v[4]);break;
   }
  }
  std::array<float,2> process(float l,float r) noexcept {
@@ -37,7 +41,9 @@ public:
   if(echo){const auto wet=echo->process((l+r)*.5f);mix+=float(1.-std::exp(-1./(fs*.01)))*(values[16]-mix);return {l*(1-mix)+wet[0]*mix,r*(1-mix)+wet[1]*mix};}
   if(pitch)return pitch->process(l,r);if(loop)return loop->process(l,r);
   if(synth){const auto frame=synth->process(l,r);note=values[10]>.5f?frame.note:-1;velocity=frame.velocity;return frame.audio;}
-  if(crusher)return crusher->process(l,r);return {l,r};
+  if(crusher)return crusher->process(l,r);
+  if(bassDrive)return bassDrive->process(l,r);
+  return {l,r};
  }
  void command(unsigned bits)noexcept {if(loop)loop->command(bits);}
  unsigned status()const noexcept{return loop?unsigned(loop->layerCount())|(loop->isRecording()?256u:0u)|(loop->isPlaying()?512u:0u):0;}
@@ -46,5 +52,6 @@ private:
  int type,note=-1;float velocity=0,mix=0;double fs=48000;AdvancedValues values{};
  std::unique_ptr<StereoDelay>delay;std::unique_ptr<StereoReverb>reverb;std::unique_ptr<MultiHeadEcho>echo;
  std::unique_ptr<IntervalEcho>pitch;std::unique_ptr<LayerLoom>loop;std::unique_ptr<TrackingSynth>synth;std::unique_ptr<SequenceCrusher>crusher;
+ std::unique_ptr<BassParallelDrive> bassDrive;
 };
 }

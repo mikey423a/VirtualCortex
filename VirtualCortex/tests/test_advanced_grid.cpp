@@ -54,8 +54,64 @@ static void checkGridTailDetail(double rate){
  std::cout<<"GRID_REVERB_DETAIL rate="<<rate<<" abs_difference_sum="<<difference
           <<" retained_tail_energy="<<tailEnergy<<"\n";
 }
+static void checkBassDrive(double rate){
+ const int type=static_cast<int>(BlockType::BassParallelDrive);
+ PortableAudioEngine engine;
+ SignalGrid grid;
+ check(grid.set(0,0,{BlockType::BassParallelDrive,true}),"Bass Drive grid type not registered");
+ auto prepare=[&](const AdvancedValues& settings){
+  engine.prepare(rate,64);
+  engine.prepareAdvancedSlot(0,0,type);
+  check(engine.configure(grid,{true,false,false,false}),"Configure Bass Drive");
+  engine.configureAdvancedSlot(0,0,settings,0.f);
+ };
+ auto tick=[&](float input){
+  std::array<float,2> frame{input,0.f};
+  check(engine.process(frame.data(),1,2),"Render Bass Drive");
+  check(std::isfinite(frame[0])&&frame[1]==0.f,"Bass Drive must render finite and isolated channels");
+  return frame[0];
+ };
+ auto p=advancedDefaults(type);
+ p[2]=0.f;
+ prepare(p);
+ for(int i=0;i<1000;++i){
+  const float x=.3f*std::sin(i*.123f);
+  check(tick(x)==x,"Unity Bass Drive must pass dry samples exactly with Drive Blend at zero");
+ }
+ p[3]=-6.f;
+ p[4]=-6.f;
+ prepare(p);
+ float settled=0.f;
+ for(int i=0;i<int(rate*.15);++i)settled=tick(.3f);
+ check(std::abs(settled-.3f*std::pow(10.f,-.6f))<2.e-6f,"Lean bass and output trims did not reach the expected gain");
+ p[4]=0.f;
+ engine.configureAdvancedSlot(0,0,p,0.f);
+ const float first=tick(.3f);
+ check(first>settled&&first<settled+.001f,"Bass Drive output automation did not ramp");
+ p=advancedDefaults(type);p[0]=360.f;p[1]=12.f;p[2]=1.f;
+ auto characterize=[&](double frequency){
+  prepare(p);
+  const int warmup=static_cast<int>(rate*.15),frames=static_cast<int>(rate*.25);
+  double fundamentalSin=0.,fundamentalCos=0.,thirdSin=0.,thirdCos=0.;
+  constexpr double twoPi=6.283185307179586;
+  for(int i=0;i<warmup+frames;++i){
+   const double phase=twoPi*frequency*i/rate;
+   const float out=tick(.18f*static_cast<float>(std::sin(phase)));
+   if(i<warmup)continue;
+   fundamentalSin+=out*std::sin(phase);fundamentalCos+=out*std::cos(phase);
+   thirdSin+=out*std::sin(3.*phase);thirdCos+=out*std::cos(3.*phase);
+  }
+  return std::array<double,2>{2.*std::hypot(fundamentalSin,fundamentalCos)/frames,
+                              2.*std::hypot(thirdSin,thirdCos)/frames};
+ };
+ const auto low=characterize(40.),high=characterize(800.);
+ check(std::abs(low[0]-.18)<.015&&low[1]<.001,"Bass Drive did not retain the low fundamental");
+ check(high[0]>.25&&high[1]>.01&&high[1]>low[1]*20.,"Bass Drive upper band must gain level and harmonics");
+ std::cout<<"BASS_DRIVE rate="<<rate<<" low_fundamental="<<low[0]<<" low_third="<<low[1]
+          <<" upper_fundamental="<<high[0]<<" upper_third="<<high[1]<<"\n";
+}
 int main(){try{
- for(int type=30;type<=36;++type){
+ for(int type=firstAdvanced;type<=lastAdvanced;++type){
   PortableAudioEngine moved,reference;moved.prepare(8000);reference.prepare(8000);
   SignalGrid g;g.set(0,0,{(BlockType)type,true});std::array<bool,4> enabled{true,false,false,false};
   moved.configure(g,enabled);reference.configure(g,enabled);
@@ -74,6 +130,9 @@ int main(){try{
   }
   GridBytes bytes=encodeGrid(g);SignalGrid decoded;check(decodeGrid(bytes,decoded)&&(int)decoded.get(0,7)->type==type,"Advanced type not serializable");
  }
- for(double rate:{44100.,48000.,96000.})checkGridTailDetail(rate);
- std::cout<<"PASS: all seven advanced types preserve sample-identical tails/state through moves\n";
+ for(double rate:{44100.,48000.,96000.}){
+  checkGridTailDetail(rate);
+  checkBassDrive(rate);
+ }
+ std::cout<<"PASS: all eight advanced types preserve sample-identical tails/state through moves\n";
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
