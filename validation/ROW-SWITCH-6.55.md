@@ -1,0 +1,11 @@
+# 6.55 Custom Routing row switch fades
+
+Enable **Smooth row switches (5 ms)** in Custom Routing to ramp a whole row's taps and output when switching that row on or off. Each receiving mix accounts for the fade in its normalization. A reversal starts from the current ramp position. Effects in a fading row run until its contribution reaches zero, then suspend. Enabled downstream rows keep processing their tails. MIDI note-off still occurs immediately for a disabled row, and the fading row emits no new MIDI events.
+
+The setting saves with the preset and defaults off for presets without the field. Parallel, Series, and Dual Mono use their existing row switches. The signal grid and editor layout changes already staged for 6.55 carry forward.
+
+All 31 portable C++ tests passed. Local 44.1, 48, and 96 kHz tests cover summing and averaging, with a Stereo Delay row feeding a Stereo Reverb row and both reaching the output. The reference independently renders the delay and reverb, then applies the expected weights. The test includes rapid reversal, a fully disabled interval, and re-enabling. All six outputs matched the independent render sample for sample. At 48 kHz, the switch-off largest per-channel sample step for the stereo fixture fell from 0.107 to 0.000719845 with summing, and from 0.0558197 to 0.000181161 with averaging. The downstream tail retained measurable energy while the delay row was off. These are measurements for one signal and routing configuration.
+
+With the new setting off, 48,000 stereo frames with seeded row, tap, output, entry, and connection changes matched the preceding candidate bit for bit. The resulting raw float stream SHA-256 was cb983ef4be4c410641d5347e130461cbbc9a7d68de18afb3b4ca454a162754dc. The local effect-routing target also passed ASan and UBSan with leak detection disabled.
+
+The native test checks the control's bounds, binding, preset recall, and older presets with the field omitted. Native Windows checks, screenshot inspection, binaries, and installer verification remain pending. This commit stays off the Windows build branches pending the December 1 Actions reset. The latest verified installer is 6.54. Anubis and Windows 11 hardware testing remain user-side.

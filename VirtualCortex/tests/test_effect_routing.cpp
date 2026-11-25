@@ -166,6 +166,89 @@ static void checkConnectionBlending(double rate,bool average,bool rapidTaps=fals
  std::cout<<"SOURCE_CONNECTION rate="<<rate<<" average="<<average<<" immediate_step="<<rawStep
           <<" blended_step="<<blendStep<<" retained_tail_energy="<<tail<<"\n";
 }
+static void checkRowSwitchBlending(double rate,bool average){
+ using Mode=vc::ParallelGrid::Mode;
+ auto legacy=std::make_unique<vc::PortableAudioEngine>();
+ auto smooth=std::make_unique<vc::PortableAudioEngine>();
+ auto delay=std::make_unique<vc::PortableAudioEngine>();
+ auto reverb=std::make_unique<vc::PortableAudioEngine>();
+ vc::SignalGrid grid,delayGrid,reverbGrid;
+ grid.set(0,0,{vc::BlockType::GridStereoDelay,true});
+ grid.set(1,0,{vc::BlockType::GridStereoReverb,true});
+ delayGrid.set(0,0,*grid.get(0,0));
+ reverbGrid.set(1,0,*grid.get(1,0));
+ vc::RowRouting route;
+ route.average=average;
+ route.rows[1].sources=3;
+ route.rows[1].sourceTaps[0]=1;
+ for(auto* engine:{legacy.get(),smooth.get(),delay.get(),reverb.get()}){
+  const bool delayOnly=engine==delay.get(),reverbOnly=engine==reverb.get();
+  engine->prepare(rate,64);
+  if(!reverbOnly)engine->prepareStereoSlot(0,0);
+  if(!delayOnly)engine->prepareReverbSlot(1,0);
+  check(engine->configure(delayOnly?delayGrid:reverbOnly?reverbGrid:grid,{!reverbOnly,!delayOnly,false,false}),"Row switch fixture grid");
+  vc::SlotParameters p;
+  p.mix=.83f;p.time=.003f;p.rate=.018f;p.feedback=.65f;
+  check(engine->setSlotParameters(0,0,p)&&engine->setSlotParameters(1,0,p),"Row switch fixture controls");
+  auto configured=route;
+  if(reverbOnly)configured.rows[1].sources=1;
+  configured.smoothRowSwitches=engine==smooth.get();
+  check(engine->setRowRouting(configured),"Row switch fixture routing");
+  engine->enableRowSwitchBlending(true);
+ }
+ const int duration=static_cast<int>(std::lround(rate*.005)),start=static_cast<int>(rate/2);
+ int ramp=duration;
+ bool active=true;
+ std::array<float,2> lastRaw{},lastSmooth{};
+ double immediateStep=0.,smoothStep=0.,tail=0.,maxError=0.;
+ for(int i=0;i<start+5*duration+5000;++i){
+  const int offset=i-start;
+  if(offset==0||offset==duration/2||offset==duration||offset==4*duration){
+   active=offset==duration/2||offset==4*duration;
+   check(legacy->configure(grid,{active,true,false,false})&&smooth->configure(grid,{active,true,false,false}),"Row switch edit was rejected");
+  }
+  const float x=offset<duration?.13f*std::cos(offset*.0341f):0.f;
+  std::array<float,2> raw{x,-.53f*x},wet=raw,rendered=raw;
+  ramp=std::clamp(ramp+(active?1:-1),0,duration);
+  const double weight=static_cast<double>(ramp)/duration;
+  if(ramp>0)check(delay->process(wet.data(),1,2,Mode::Custom),"Render isolated delay while row is audible");
+  std::array<float,2> expected{};
+  const double divisor=average?1.+weight:1.;
+  for(int ch=0;ch<2;++ch)expected[ch]=static_cast<float>((raw[ch]+weight*wet[ch])/divisor);
+  check(reverb->process(expected.data(),1,2,Mode::Custom)&&legacy->process(raw.data(),1,2,Mode::Custom)
+       &&smooth->process(rendered.data(),1,2,Mode::Custom),"Render row switches");
+  for(int ch=0;ch<2;++ch){
+   const float reference=static_cast<float>((expected[ch]+weight*wet[ch])/divisor);
+   maxError=std::max(maxError,double(std::abs(rendered[ch]-reference)));
+   if(offset==0){
+    immediateStep=std::max(immediateStep,double(std::abs(raw[ch]-lastRaw[ch])));
+    smoothStep=std::max(smoothStep,double(std::abs(rendered[ch]-lastSmooth[ch])));
+   }
+   if(offset>=2*duration&&offset<4*duration)tail+=rendered[ch]*rendered[ch];
+  }
+  lastRaw=raw;lastSmooth=rendered;
+ }
+ std::cout<<"ROW_SWITCH rate="<<rate<<" average="<<average<<" immediate_step="<<immediateStep
+          <<" smooth_step="<<smoothStep<<" max_error="<<maxError<<" tail_energy="<<tail<<"\n";
+ check(maxError<2.e-6&&tail>.00001,"Row fade must match the weighted delay and reverb reference and preserve the downstream tail");
+ if(rate==48000.)check(immediateStep>.001&&smoothStep<immediateStep*.35,"48 kHz row-switch discontinuity was not reduced");
+}
+static void checkFadingRowMidi(){
+ vc::PortableAudioEngine engine;
+ engine.prepare(48000.,64);
+ vc::SignalGrid grid;
+ grid.set(0,0,{vc::BlockType::GridPrismSynth,true});
+ engine.prepareAdvancedSlot(0,0,35);
+ vc::RowRouting route;route.smoothRowSwitches=true;
+ check(engine.setRowRouting(route)&&engine.configure(grid,{true,false,false,false}),"MIDI fade fixture");
+ engine.enableRowSwitchBlending(true);
+ int events=0;
+ const auto sink=+[](void* ctx,std::size_t,std::size_t,int,float,std::size_t){++*static_cast<int*>(ctx);};
+ float frame[2]={.2f,.2f};
+ check(engine.process(frame,1,2,vc::ParallelGrid::Mode::Custom,sink,&events)&&events==1,"Active grid row lost MIDI callbacks");
+ check(engine.configure(grid,{false,false,false,false}),"MIDI row deactivation rejected");
+ check(engine.process(frame,1,2,vc::ParallelGrid::Mode::Custom,sink,&events)&&events==1,"Disabled row emitted MIDI during audio fade");
+}
 static void checkGridGate(double rate){
  vc::PortableAudioEngine engine;
  vc::SignalGrid grid;
@@ -208,6 +291,8 @@ static void checkGridGate(double rate){
  check(tick(.02f)<.051f,"Gate did not close");
 }
 int main(){try{
+ checkFadingRowMidi();
+ for(double rate:{44100.,48000.,96000.})for(bool average:{false,true})checkRowSwitchBlending(rate,average);
  for(double rate:{44100.,48000.,96000.})for(bool average:{false,true})checkConnectionBlending(rate,average,true);
  for(double rate:{44100.,48000.,96000.})checkGridGate(rate);
  for(double rate:{44100.,48000.,96000.})for(bool average:{false,true})checkConnectionBlending(rate,average);

@@ -15,7 +15,7 @@ public:
  bool configure(const SignalGrid& grid, const std::array<bool, SignalGrid::rows>& enabled) noexcept {
   std::array<GridExecutor, SignalGrid::rows> next{};
   for (std::size_t row=0; row<SignalGrid::rows; ++row) {
-   if (!enabled[row]) continue;
+   // A row that was just disabled still needs its plan for the Custom fade.
    GridPlan plan;
    if (!compileRow(grid,row,plan) || !next[row].configure(plan)) return false;
   }
@@ -86,14 +86,23 @@ public:
   if (enabled != smoothSources_) sourceStates_ = {};
   smoothSources_ = enabled;
  }
- void prepareMixer(double rate)noexcept {tapStates_={};entryStates_={};outputStates_={};sourceStates_={};tapFrames_=static_cast<unsigned>(std::lround((std::isfinite(rate)?std::clamp(rate,8000.,192000.):48000.)*.005));mixerCoefficient_=std::exp(-1./((std::isfinite(rate)?std::clamp(rate,8000.,192000.):48000.)*.01));gains_=targets_;}
+ void setSmoothRowSwitches(bool enabled) noexcept {
+  if(enabled!=smoothRowSwitches_) rowSwitchStates_={};
+  smoothRowSwitches_=enabled;
+ }
+ void prepareMixer(double rate)noexcept {rowSwitchStates_={};tapStates_={};entryStates_={};outputStates_={};sourceStates_={};tapFrames_=static_cast<unsigned>(std::lround((std::isfinite(rate)?std::clamp(rate,8000.,192000.):48000.)*.005));mixerCoefficient_=std::exp(-1./((std::isfinite(rate)?std::clamp(rate,8000.,192000.):48000.)*.01));gains_=targets_;}
  template<class DSP>
  std::array<float,2> processCustom(std::array<float,2> input,DSP&& dsp)noexcept {
   for(auto& x:input)if(!std::isfinite(x))x=0;
   std::array<std::array<std::array<float,2>,9>,4> taps{};std::array<std::array<float,2>,4> bus{};std::array<double,2> sum{};double outputs=0;
+  std::array<double,SignalGrid::rows> rowWeights{};
   for(unsigned r=0;r<4;++r){
    for(int ch=0;ch<2;++ch){const float t=targets_[r][ch];gains_[r][ch]=(float)(t+mixerCoefficient_*(gains_[r][ch]-t));if(std::abs(gains_[r][ch]-t)<1.e-7f)gains_[r][ch]=t;}
-   if(!enabled_[r]){
+   const double rowWeight=smoothRowSwitches_
+       ? static_cast<double>(rowSwitchStates_[r].step(enabled_[r],tapFrames_))/tapFrames_
+       : (enabled_[r]?1.:0.);
+   rowWeights[r]=rowWeight;
+   if(rowWeight==0.){
     if(smoothTaps_)tapStates_[r]={};
     if(smoothEntries_)entryStates_[r]={};
     if(smoothOutputs_)outputStates_[r]={};
@@ -108,13 +117,14 @@ public:
    for(unsigned from=0;from<r;++from){
     auto& transition=tapStates_[r][from];
     auto& source=sourceStates_[r][from+1];
-    if(!enabled_[from]){
+    if(rowWeights[from]==0.){
      if(smoothTaps_)transition={};
      if(smoothSources_)source={};
      continue;
     }
     const bool connected=(route.sources&(2u<<from))!=0;
-    const double weight=sourceWeight(source,connected);
+    // Include the source row's fade in both its signal and averaging weight.
+    const double weight=rowWeights[from]*sourceWeight(source,connected);
     if(weight==0.){
      if(smoothTaps_)transition={};
      continue;
@@ -151,9 +161,10 @@ public:
     storeTap(column+1);
    }
    for(int ch=0;ch<2;++ch){bus[r][ch]=frame[ch]*gains_[r][ch];if(!std::isfinite(bus[r][ch]))bus[r][ch]=0;}
-   const double weight = smoothOutputs_
+   const double outputWeight = smoothOutputs_
        ? static_cast<double>(outputStates_[r].step(route.output,tapFrames_))/tapFrames_
        : (route.output ? 1. : 0.);
+   const double weight=rowWeight*outputWeight;
    outputs+=weight;
    if(weight>0.)for(int ch=0;ch<2;++ch)sum[ch]+=weight*bus[r][ch];
   }
@@ -271,6 +282,8 @@ private:
   return smoothSources_ ? static_cast<double>(state.ramp.step(connected,tapFrames_))/tapFrames_
                         : (connected ? 1. : 0.);
  }
+ bool smoothRowSwitches_=false;
+ std::array<SwitchRamp,SignalGrid::rows> rowSwitchStates_{};
  bool smoothSources_=false;
  std::array<std::array<SourceState,4>,4> sourceStates_{};
  bool smoothEntries_=false;

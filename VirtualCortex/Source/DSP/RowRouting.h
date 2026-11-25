@@ -16,6 +16,7 @@ struct RowRouting {
  bool smoothRoutingModes=false;
  bool smoothRowOutputs=false;
  bool smoothSources=false;
+ bool smoothRowSwitches=false;
  static bool valid(const RowRouting& c)noexcept {
   for(unsigned r=0;r<4;++r){const auto& p=c.rows[r];if(p.sources&~((1u<<(r+1))-1u))return false;
    if(p.entryColumn<0||p.entryColumn>7)return false;for(auto tap:p.sourceTaps)if(tap<0||tap>8)return false;

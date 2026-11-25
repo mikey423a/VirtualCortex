@@ -169,6 +169,9 @@ public:
  void enableRowOutputBlending(bool active) noexcept {
   routing_.setSmoothRowOutputs(active && smoothRowOutputsRequested_);
  }
+ void enableRowSwitchBlending(bool active) noexcept {
+  routing_.setSmoothRowSwitches(active && smoothRowSwitchesRequested_);
+ }
  void enableSourceConnectionBlending(bool active) noexcept {
   routing_.setSmoothSources(active && smoothSourcesRequested_);
  }
@@ -179,6 +182,7 @@ public:
   smoothRoutingModesRequested_=c.smoothRoutingModes;
   smoothRowOutputsRequested_=c.smoothRowOutputs;
   smoothSourcesRequested_=c.smoothSources;
+  smoothRowSwitchesRequested_=c.smoothRowSwitches;
   return true;}
  void prepare(double sampleRate, std::size_t maxDelaySamples = 0) {
   modeTransition_ = {};
@@ -219,7 +223,14 @@ public:
   if (!samples || (channels != 1 && channels != 2) || !ready()) return false;
   for (std::size_t i=0;i<frames;++i) {
    const std::array<float,2> input{samples[i*channels],channels==2?samples[i*channels+1]:0.f};
-   auto advanced=[&](std::size_t row,std::size_t col,float l,float r){auto& e=*advancedSlots_[row][col];auto frame=e.process(l,r);if(midi&&e.kind()==35)midi(midiContext,row,col,e.midiNote(),e.midiVelocity(),i);return frame;};
+   auto advanced=[&](std::size_t row,std::size_t col,float l,float r){
+    auto& effect=*advancedSlots_[row][col];
+    const auto frame=effect.process(l,r);
+    // A disabled row can still be fading in Custom mode. Its MIDI is off immediately.
+    if(midi&&effect.kind()==35&&routing_.laneEnabled(row))
+     midi(midiContext,row,col,effect.midiNote(),effect.midiVelocity(),i);
+    return frame;
+   };
    auto mono=[&](std::size_t c,std::size_t row,std::size_t col,BlockType block,float x) noexcept {
     if(block==BlockType::Amp&&liveAmps_[row][col])return liveAmps_[row][col]->process(c,x);
     if(isAdvanced((int)block)&&advancedSlots_[row][col]){auto frame=advanced(row,col,x,x);return (frame[0]+frame[1])*.5f;}
@@ -469,6 +480,7 @@ private:
  bool smoothRowEntriesRequested_=false;
  bool smoothRowOutputsRequested_=false;
  bool smoothSourcesRequested_=false;
+ bool smoothRowSwitchesRequested_=false;
  ParallelGrid routing_;
  bool hasProcessed_=false;
  double rate_=48000.0;

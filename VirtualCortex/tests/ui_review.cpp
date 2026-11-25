@@ -391,6 +391,13 @@ int main(int argc,char** argv){
    connectionFade->setToggleState(true,juce::dontSendNotification);
    connectionFade->onClick();
    require(processor->getRowRouting().smoothSources,"Connection smoothing control not bound");
+   auto* rowSwitchFade=dynamic_cast<juce::ToggleButton*>(panel->findChildWithID("route-smooth-row-switches"));
+   require(rowSwitchFade&&rowSwitchFade->isVisible()&&!rowSwitchFade->getBounds().isEmpty()
+       &&panel->getLocalBounds().contains(rowSwitchFade->getBounds()),"Row switch smoothing control hidden or clipped");
+   require(!rowSwitchFade->getToggleState(),"Row switch smoothing must default off");
+   rowSwitchFade->setToggleState(true,juce::dontSendNotification);
+   rowSwitchFade->onClick();
+   require(processor->getRowRouting().smoothRowSwitches,"Row switch smoothing control not bound");
    juce::MemoryBlock smoothPreset;
    processor->getStateInformation(smoothPreset);
    auto legacyXml=juce::AudioProcessor::getXmlFromBinary(smoothPreset.getData(),int(smoothPreset.getSize()));
@@ -400,11 +407,13 @@ int main(int argc,char** argv){
    legacyXml->removeAttribute("smoothRoutingModes");
    legacyXml->removeAttribute("smoothRowOutputs");
    legacyXml->removeAttribute("smoothSources");
+   legacyXml->removeAttribute("smoothRowSwitches");
    juce::MemoryBlock legacyPreset;
    juce::AudioProcessor::copyXmlToBinary(*legacyXml,legacyPreset);
    processor->setStateInformation(legacyPreset.getData(),int(legacyPreset.getSize()));
    require(!processor->getRowRouting().smoothRoutingModes,"Legacy preset failed to reset mode smoothing");
    require(!processor->getRowRouting().smoothRowOutputs,"Legacy preset failed to reset output smoothing");
+   require(!processor->getRowRouting().smoothRowSwitches,"Legacy preset failed to reset row switch smoothing");
    require(!processor->getRowRouting().smoothSources,"Legacy preset failed to reset connection smoothing");
    require(!processor->getRowRouting().smoothRowEntries,"Legacy preset failed to reset entry smoothing");
    require(!processor->getRowRouting().smoothSourceTaps,"Legacy preset failed to reset tap smoothing");
@@ -414,6 +423,7 @@ int main(int argc,char** argv){
    require(processor->getRowRouting().smoothRowEntries&&entryFade->getToggleState(),"Preset failed to restore entry smoothing");
    require(processor->getRowRouting().smoothRoutingModes&&modeFade->getToggleState(),"Preset failed to restore mode smoothing");
    require(processor->getRowRouting().smoothRowOutputs&&outputFade->getToggleState(),"Preset failed to restore output smoothing");
+   require(processor->getRowRouting().smoothRowSwitches&&rowSwitchFade->getToggleState(),"Preset failed to restore row switch smoothing");
    require(processor->getRowRouting().smoothSources&&connectionFade->getToggleState(),"Preset failed to restore connection smoothing");
    capture("smooth-connections-2560x1440.png",2560,1440);
    capture("smooth-connections-822x600.png",822,600);
@@ -431,6 +441,8 @@ int main(int argc,char** argv){
    outputFade->onClick();
    connectionFade->setToggleState(false,juce::dontSendNotification);
    connectionFade->onClick();
+   rowSwitchFade->setToggleState(false,juce::dontSendNotification);
+   rowSwitchFade->onClick();
    dynamic_cast<juce::Button*>(panel->findChildWithID("routing-close"))->onClick();require(!panel->isVisible(),"Routing close failed");
    editor->setEditorsVisible(true);capture("custom-grid-editors-2560x1440.png",2560,1440);capture("custom-grid-editors-822x600.png",822,600);
    editor->setEditorsVisible(false);capture("custom-grid-2560x1440.png",2560,1440);capture("custom-grid-1920x1080.png",1920,1080);capture("custom-grid-1600x900.png",1600,900);
