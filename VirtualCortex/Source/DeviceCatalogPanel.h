@@ -79,6 +79,8 @@ private:
   if(e->announced)info+="\nSource status: announced, not yet released.\n";
   if(e->implementationType==static_cast<int>(vc::BlockType::BassParallelDrive))
    info+="\nSplit-band overdrive with a clean low band, adjustable crossover, drive blend and level trims.\n";
+  if(e->implementationType==static_cast<int>(vc::BlockType::StereoWidth))
+   info+="\nAdjusts stereo width and centers low-frequency stereo content.\n";
   if(e->implementationType==28||e->implementationType==29)info+="\nPlacement: global input processor.\n";
   else if(e->implementationType>=23&&e->implementationType<=27)info+="\nPlacement: global post-chain processor.\n";
   else if(e->implementationType>0)info+="\nAction adds this original processor to the selected grid slot. Enable GRID ENGINE to hear grid processing.\n";

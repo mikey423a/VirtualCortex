@@ -3,7 +3,7 @@
 #include <cmath>
 #include <algorithm>
 namespace vc {
-inline constexpr int firstAdvanced=30,lastAdvanced=37,advancedCapacity=24;
+inline constexpr int firstAdvanced=30,lastAdvanced=38,advancedCapacity=24;
 inline constexpr bool isAdvanced(int type) noexcept {return type>=firstAdvanced&&type<=lastAdvanced;}
 struct AdvancedControl {const char* id;const char* label;float low,high,initial;bool toggle;};
 struct AdvancedDefinition {const char* name;int count;std::array<AdvancedControl,advancedCapacity> controls;};
@@ -131,6 +131,12 @@ inline constexpr std::array<AdvancedDefinition,lastAdvanced-firstAdvanced+1> adv
   {"bdBlend","DRIVE BLEND",0.f,1.f,.5f,false},
   {"bdBass","BASS LEVEL (dB)",-12.f,12.f,0.f,false},
   {"bdOutput","OUTPUT (dB)",-18.f,6.f,0.f,false},
+ }}},
+ {"Stereo Width",4,{{
+  {"swWidth","WIDTH (x)",0.f,2.f,1.f,false},
+  {"swMonoBass","MONO BASS",0.f,1.f,0.f,false},
+  {"swCrossover","BASS CROSSOVER (Hz)",40.f,500.f,160.f,false},
+  {"swOutput","OUTPUT (dB)",-18.f,6.f,0.f,false},
  }}},
 }};
 using AdvancedValues=std::array<float,advancedCapacity>;

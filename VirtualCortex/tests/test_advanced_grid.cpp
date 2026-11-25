@@ -110,6 +110,59 @@ static void checkBassDrive(double rate){
  std::cout<<"BASS_DRIVE rate="<<rate<<" low_fundamental="<<low[0]<<" low_third="<<low[1]
           <<" upper_fundamental="<<high[0]<<" upper_third="<<high[1]<<"\n";
 }
+static void checkStereoWidth(double rate){
+ const int type=static_cast<int>(BlockType::StereoWidth);
+ PortableAudioEngine engine;
+ SignalGrid grid;
+ check(grid.set(0,0,{BlockType::StereoWidth,true}),"Stereo Width grid type not registered");
+ auto p=advancedDefaults(type);
+ engine.prepareAdvancedSlot(0,0,type);
+ check(engine.configure(grid,{true,false,false,false}),"Configure Stereo Width");
+ auto prepare=[&]{engine.prepare(rate,64);engine.configureAdvancedSlot(0,0,p,0.f);};
+ auto tick=[&](float l,float r){
+  std::array<float,2> frame{l,r};
+  check(engine.process(frame.data(),1,2),"Render Stereo Width");
+  return frame;
+ };
+ prepare();
+ check(tick(.21f,-.15f)==std::array<float,2>{.21f,-.15f},"Default width must pass samples exactly");
+ p[0]=2.f;
+ prepare();
+ auto wide=tick(.3f,-.1f);
+ check(std::abs(wide[0]-.5f)<1.e-6f&&std::abs(wide[1]+.3f)<1.e-6f,"2x width must double the side signal");
+ p[0]=0.f;
+ engine.configureAdvancedSlot(0,0,p,0.f);
+ const auto first=tick(.3f,-.1f);
+ check(first[0]<wide[0]&&first[0]>.49f,"Width automation must ramp");
+ std::array<float,2> frame{};
+ for(int i=0;i<int(rate*.15);++i)frame=tick(.3f,-.1f);
+ check(std::abs(frame[0]-.1f)<2.e-6f&&std::abs(frame[1]-.1f)<2.e-6f,"0x width must converge to mono");
+
+ p[0]=1.f;p[1]=1.f;
+ auto remainingSide=[&](double frequency){
+  prepare();
+  double outputEnergy=0.,inputEnergy=0.;
+  for(int i=0;i<int(rate*.4);++i){
+   const float x=.2f*std::sin(float(6.283185307179586*frequency*i/rate));
+   const auto y=tick(.11f+x,.11f-x);
+   check(std::abs((y[0]+y[1])-.22f)<1.e-6f,"Mono bass altered the mid signal");
+   if(i<int(rate*.15))continue;
+   const double side=.5*(y[0]-y[1]);
+   outputEnergy+=side*side;
+   inputEnergy+=x*x;
+  }
+  return std::sqrt(outputEnergy/inputEnergy);
+ };
+ const auto low=remainingSide(40.),high=remainingSide(1600.);
+ check(low<.25&&high>.96,"Mono Bass must suppress low side energy while retaining upper width");
+
+ p[3]=-6.f;
+ prepare();
+ float mono=.4f;
+ check(engine.process(&mono,1,1)&&std::abs(mono-.4f*std::pow(10.f,-.3f))<1.e-6f,
+       "A mono grid must apply only the output trim");
+ std::cout<<"STEREO_WIDTH rate="<<rate<<" low_side_ratio="<<low<<" high_side_ratio="<<high<<"\n";
+}
 int main(){try{
  for(int type=firstAdvanced;type<=lastAdvanced;++type){
   PortableAudioEngine moved,reference;moved.prepare(8000);reference.prepare(8000);
@@ -133,6 +186,7 @@ int main(){try{
  for(double rate:{44100.,48000.,96000.}){
   checkGridTailDetail(rate);
   checkBassDrive(rate);
+  checkStereoWidth(rate);
  }
- std::cout<<"PASS: all eight advanced types preserve sample-identical tails/state through moves\n";
+ std::cout<<"PASS: all nine advanced types preserve sample-identical tails/state through moves\n";
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

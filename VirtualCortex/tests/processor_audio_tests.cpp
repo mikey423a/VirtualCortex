@@ -259,7 +259,7 @@ int runProcessorAudioTests(){
     p->setGridBlock(0,1,{(vc::BlockType)type,true});const auto untouched=p->getAdvancedValues(0,1);
     const auto& def=vc::advancedDefinitions[type-30];
     for(int i=0;i<def.count;++i){
-     if(type!=static_cast<int>(vc::BlockType::BassParallelDrive)){
+     if(type<=static_cast<int>(vc::BlockType::GridOttocrush)){
       auto* global=p->parameters.getParameter(def.controls[i].id);check(global!=nullptr,"Advanced control metadata missing");
       check(std::abs(global->convertFrom0to1(global->getDefaultValue())-def.controls[i].initial)<.01f,"Advanced default differs from existing effect");
      }
