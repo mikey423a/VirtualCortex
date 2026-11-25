@@ -116,11 +116,17 @@ private:
  juce::StringArray deviceNames() const;
  void refreshDeviceList();
  void applyDeviceVariant(int);
- bool lastGridMode=false,masterPage=false,editorsVisible=false,lastStereoSync=false,lastStereoPing=false;
+ bool lastGridMode=false,masterPage=false,editorsVisible=false,lastStereoSync=false,lastStereoPing=false,lastRepeatFx=false;
  struct GridLayout {
   int top=132, step=46, cellHeight=44, endpointHeight=39;
   float centre=22.f;
   int parameterOffset=0;
+  bool hasSingleParameterRow() const {return parameterOffset!=0;}
+  juce::Rectangle<int> parameterCell(int index) const {
+   const int columns=hasSingleParameterRow()?4:5;
+   const int width=hasSingleParameterRow()?218:174;
+   return {302+(index%columns)*width,354+parameterOffset+(index/columns)*118,width,118};
+  }
  };
  GridLayout gridLayout;
  juce::Rectangle<int> browserArea,gridArea,parameterArea,stompArea;

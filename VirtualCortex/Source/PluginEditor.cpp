@@ -406,7 +406,10 @@ void VirtualCortexEditor::refreshSlotControls(){const auto p=processor.getGridSl
 }
 void VirtualCortexEditor::commitSlotControls(){auto p=processor.getGridSlotParameters((size_t)selectedRow,(size_t)selectedColumn);p.drive=(float)slotSliders[0].getValue();p.mix=(float)slotSliders[1].getValue();p.time=(float)slotSliders[2].getValue();p.feedback=(float)slotSliders[3].getValue();p.rate=(float)slotSliders[4].getValue();p.depth=(float)slotSliders[5].getValue();processor.setGridSlotParameters((size_t)selectedRow,(size_t)selectedColumn,p);}
 void VirtualCortexEditor::timerCallback(){if(routingPanel.isVisible())routingPanel.refresh();advancedEditor.refresh();routingSelector.setSelectedId(processor.getRoutingMode()+1,juce::dontSendNotification);updateView();refreshSlotControls();if(currentType()==27){const auto state=processor.loopStatus();loopButtons[0].setButtonText((state&256)?"END RECORD":"REC / DUB");statusLabel.setText(juce::String((state&256)?"Recording":(state&512)?"Playing":"Stopped")+" | Layers "+juce::String((int)(state&255))+" / 8 | 16-second maximum | Session-only audio",juce::dontSendNotification);}}
-void VirtualCortexEditor::updateView(){refreshGridControls();const int type=currentType();advancedEditor.select(selectedRow,selectedColumn,type);advancedEditor.setVisible(editorsVisible&&gridMode()&&!masterPage&&vc::isAdvanced(type));const bool gm=gridMode(),sync=processor.parameters.getRawParameterValue("sdSync")->load()>.5f,ping=processor.parameters.getRawParameterValue("sdPingPong")->load()>.5f; const bool intervalSync=processor.parameters.getRawParameterValue("ieSync")->load()>.5f,crusherSync=processor.parameters.getRawParameterValue("scSync")->load()>.5f;const bool hasNam=type==2&&processor.isGridNAM(selectedRow,selectedColumn);if(hasNam==lastNam&&type==lastView&&intervalSync==lastIntervalSync&&crusherSync==lastCrusherSync&&gm==lastGridMode&&sync==lastStereoSync&&ping==lastStereoPing)return;lastNam=hasNam;lastIntervalSync=intervalSync;lastCrusherSync=crusherSync;lastStereoSync=sync;lastStereoPing=ping;if(gm!=lastGridMode)statusLabel.setText({},juce::dontSendNotification);lastView=type;lastGridMode=gm;for(auto& k:knobs){k.slider.setVisible(false);k.value.setVisible(false);}for(auto& s:slotSliders)s.setVisible(false);for(auto& value:slotValues)value.setVisible(false);for(auto& s:switches)s.button.setVisible(false);
+void VirtualCortexEditor::updateView(){refreshGridControls();const int type=currentType();advancedEditor.select(selectedRow,selectedColumn,type);advancedEditor.setVisible(editorsVisible&&gridMode()&&!masterPage&&vc::isAdvanced(type));const bool gm=gridMode(),sync=processor.parameters.getRawParameterValue("sdSync")->load()>.5f,ping=processor.parameters.getRawParameterValue("sdPingPong")->load()>.5f; const bool intervalSync=processor.parameters.getRawParameterValue("ieSync")->load()>.5f,crusherSync=processor.parameters.getRawParameterValue("scSync")->load()>.5f;const bool hasNam=type==2&&processor.isGridNAM(selectedRow,selectedColumn);
+ const bool repeatFx=gm&&!masterPage&&type==5&&processor.getGridSlotParameters(selectedRow,selectedColumn).repeatFx;
+ if(repeatFx==lastRepeatFx&&hasNam==lastNam&&type==lastView&&intervalSync==lastIntervalSync&&crusherSync==lastCrusherSync&&gm==lastGridMode&&sync==lastStereoSync&&ping==lastStereoPing)return;
+ lastRepeatFx=repeatFx;lastNam=hasNam;lastIntervalSync=intervalSync;lastCrusherSync=crusherSync;lastStereoSync=sync;lastStereoPing=ping;if(gm!=lastGridMode)statusLabel.setText({},juce::dontSendNotification);lastView=type;lastGridMode=gm;for(auto& k:knobs){k.slider.setVisible(false);k.value.setVisible(false);}for(auto& s:slotSliders)s.setVisible(false);for(auto& value:slotValues)value.setVisible(false);for(auto& s:switches)s.button.setVisible(false);
  switches[6].button.setVisible(true);switches[9].button.setVisible(true);
  slotLabels={"DRIVE","MIX","TIME","FEEDBACK","RATE","DEPTH"};
  if(type==2&&processor.isGridNAM(selectedRow,selectedColumn)){slotLabels[0]="NAM INPUT GAIN";slotLabels[1]="NAM OUTPUT GAIN";}
@@ -456,9 +459,14 @@ bool VirtualCortexEditor::moveGridSlotToPosition(int row,int col,juce::Point<flo
 void VirtualCortexEditor::setEditorsVisible(bool visible){editorsVisible=visible;lastView=-1;updateView();}
 void VirtualCortexEditor::resized(){
  designScale=juce::jmin(getWidth()/1184.f,getHeight()/864.f);designWidth=getWidth()/designScale;designOffsetX=0.f;designOffsetY=(getHeight()-864.f*designScale)*.5f;
+ const bool editingGridSlot=gridMode()&&!masterPage;
+ const auto controls=editingGridSlot?visibleSlotControls():visibleKnobs();
+ // Amp and cabinet editors reserve space for their asset-loading controls.
+ const bool fitsOneRow=editingGridSlot&&currentType()!=2&&currentType()!=3
+     && !controls.empty()&&controls.size()<=4;
  gridLayout={};
  if(!editorsVisible)gridLayout={153,160,134,84,47.f,0};
- else if(!masterPage&&gridMode()&&currentType()==1)gridLayout={132,74,68,58,34.f,112};
+ else if(fitsOneRow)gridLayout={132,74,68,58,34.f,112};
  const int offset=gridLayout.parameterOffset;
  browserArea={53,78,240,752};gridArea={302,gridLayout.top,872,4*gridLayout.step};parameterArea={302,318+offset,872,272-offset};stompArea={474,598,700,232};
  previousPreset.setBounds(302,78,35,36);nextPreset.setBounds(339,78,35,36);presetBox.setBounds(376,78,340,36);savePresetButton.setBounds(718,78,35,36);loadPresetButton.setBounds(755,78,34,36);
@@ -476,11 +484,24 @@ void VirtualCortexEditor::resized(){
  fullScreenButton.setBounds(805,35,162,32);
  editorsButton.setButtonText(editorsVisible?"HIDE EDITORS":"SHOW EDITORS");editorsButton.setBounds(205,837,140,24);
  advancedEditor.setBounds(302,354,872,236);advancedEditor.setVisible(editorsVisible&&gridMode()&&!masterPage&&vc::isAdvanced(currentType()));
- const auto indices=gridMode()&&!masterPage?visibleSlotControls():visibleKnobs();
- for(int j=0;j<(int)indices.size();++j){const int i=indices[(size_t)j];const int width=offset?218:174;const int x=302+(j%5)*width,y=354+offset+(j/5)*118;
-  const auto knob=juce::Rectangle<int>(x+width-82,y+43,76,76),value=juce::Rectangle<int>(x+6,y+83,92,28);
-  if(gridMode()&&!masterPage){slotSliders[(size_t)i].setBounds(knob);slotValues[(size_t)i].setBounds(value);}else{knobs[(size_t)i].slider.setBounds(knob);knobs[(size_t)i].value.setBounds(value);}}
- for(auto& sw:switches)if(&sw!=&switches[6]&&&sw!=&switches[9])sw.button.setBounds(1137,318,36,35);slotEnabled.setBounds(1137,318+offset,36,35);repeatFxButton.setBounds(838,492,245,32);detailedModulationButton.setBounds(838,492,245,32);adjustableGateButton.setBounds(918,319+offset,210,32);
+ for(std::size_t index=0;index<controls.size();++index){
+  const auto i=static_cast<std::size_t>(controls[index]);
+  const auto cell=gridLayout.parameterCell(static_cast<int>(index));
+  const juce::Rectangle<int> knob(cell.getRight()-82,cell.getY()+43,76,76);
+  const juce::Rectangle<int> value(cell.getX()+6,cell.getY()+83,92,28);
+  auto& slider=editingGridSlot?slotSliders[i]:knobs[i].slider;
+  auto& label=editingGridSlot?slotValues[i]:knobs[i].value;
+  slider.setBounds(knob);
+  label.setBounds(value);
+ }
+ for(auto& sw:switches)
+  if(&sw!=&switches[6]&&&sw!=&switches[9])sw.button.setBounds(1137,318,36,35);
+ slotEnabled.setBounds(1137,318+offset,36,35);
+ const juce::Rectangle<int> headerSwitch(918,319+offset,210,32);
+ const juce::Rectangle<int> lowerSwitch(838,492,245,32);
+ adjustableGateButton.setBounds(headerSwitch);
+ repeatFxButton.setBounds(gridLayout.hasSingleParameterRow()?headerSwitch:lowerSwitch);
+ detailedModulationButton.setBounds(gridLayout.hasSingleParameterRow()?headerSwitch:lowerSwitch);
  switches[10].button.setBounds(1137,318,36,35);for(int i=11;i<14;++i)switches[(std::size_t)i].button.setBounds(650+(i-11)*170,489,165,34);
  for(int i=0;i<3;++i){stereoPages[(std::size_t)i].setBounds(650+i*170,537,165,32);reverbPages[(std::size_t)i].setBounds(650+i*170,537,165,32);}
  for(int i=0;i<4;++i)echoPages[i].setBounds(480+i*170,537,165,32);
@@ -572,12 +593,26 @@ void VirtualCortexEditor::paint(juce::Graphics& g){
  g.setColour(juce::Colour(0xff111111));g.fillRoundedRectangle(parameterArea.toFloat(),5);g.setColour(panel);g.fillRect(layoutRect({302,354+offset,872,236-offset}));
  for(int i=0;i<3;++i){g.setColour(muted);g.fillEllipse(layoutX(318.f),325.f+offset+i*7.f,2.f,2.f);g.fillEllipse(layoutX(318.f),605.f+i*7.f,2.f,2.f);}
  drawCaption(g,CortexBlockButton::nameFor(currentType()),{347,319+offset,vc::isAdvanced(currentType())?350:currentType()==26?195:135,33},18.f,muted);drawCaption(g,currentType()==2?(gridMode()&&processor.isGridNAM(selectedRow,selectedColumn)?processor.getGridNeuralModelName(selectedRow,selectedColumn):juce::String("Original amplifier")):currentType()==3?"Cabinet IR":currentType()>=30?"GRID DEVICE":currentType()>=28?"INPUT PROCESSOR":currentType()>=23?"POST CHAIN":currentType()==8?"Original peak compressor":currentType()==9?"Original soft clipping":currentType()==10?"Original hard clipping":"Original",{vc::isAdvanced(currentType())?710:currentType()==26?545:485,319+offset,vc::isAdvanced(currentType())?410:currentType()==26?540:600,33},18.f,CortexBlockButton::colourFor(currentType()));
- const auto indices=gridMode()&&!masterPage?visibleSlotControls():visibleKnobs();const int cellWidth=offset?218:174;for(int j=0;j<(offset?4:10);++j){int x=302+(j%5)*cellWidth,y=354+offset+(j/5)*118;g.setColour(juce::Colour(0xff070707));g.drawLine(layoutX((float)x+cellWidth),(float)y+8,layoutX((float)x+cellWidth),(float)y+118,1.f);g.drawLine(layoutX((float)x),(float)y+118,layoutX((float)x+cellWidth),(float)y+118,1.f);if(j<(int)indices.size()){int i=indices[(size_t)j];drawCaption(g,gridMode()&&!masterPage?slotLabels[(size_t)i]:knobs[(size_t)i].label,{x+9,y+6,156,23},15.f);}}
+ const bool editingGridSlot=gridMode()&&!masterPage;
+ const auto indices=editingGridSlot?visibleSlotControls():visibleKnobs();
+ const int cells=gridLayout.hasSingleParameterRow()?4:10;
+ for(int index=0;index<cells;++index){
+  const auto cell=gridLayout.parameterCell(index);
+  const float right=layoutX(static_cast<float>(cell.getRight()));
+  const float bottom=static_cast<float>(cell.getBottom());
+  g.setColour(juce::Colour(0xff070707));
+  g.drawLine(right,static_cast<float>(cell.getY()+8),right,bottom,1.f);
+  g.drawLine(layoutX(static_cast<float>(cell.getX())),bottom,right,bottom,1.f);
+  if(index<static_cast<int>(indices.size())){
+   const auto i=static_cast<std::size_t>(indices[static_cast<std::size_t>(index)]);
+   drawCaption(g,editingGridSlot?slotLabels[i]:knobs[i].label,{cell.getX()+9,cell.getY()+6,156,23},15.f);
+  }
+ }
  if(indices.empty())drawCaption(g,currentType()==0?"Select a slot, then choose a device from the directory.":currentType()==3?"Load a cabinet impulse response.":"Fixed settings in the current grid engine.",{320,381,730,44},14.f,muted);
 
  g.setColour(panel);g.fillRect(layoutRect({302,598,172,232}));g.setColour(juce::Colour(0xff070707));g.drawRect(layoutRect({302,598,172,36}),1);drawCaption(g,"Gig view",{343,599,125,33},20.f,juce::Colours::white,juce::Justification::centredLeft,true);drawCaption(g,"Parameter Editor",{310,796,156,32},14.f,muted);
  }
- drawCaption(g,gridMode()?"GRID":"SERIAL",{20,836,65,24},11.f,muted);drawCaption(g,processor.getSampleRate()>0?juce::String(processor.getSampleRate()/1000.,1)+" kHz":"AUDIO",{103,836,100,24},11.f,muted);drawCaption(g,"Virtual Cortex v6.54.0",{1006,837,170,22},11.f,juce::Colour(0xff676767));
+ drawCaption(g,gridMode()?"GRID":"SERIAL",{20,836,65,24},11.f,muted);drawCaption(g,processor.getSampleRate()>0?juce::String(processor.getSampleRate()/1000.,1)+" kHz":"AUDIO",{103,836,100,24},11.f,muted);drawCaption(g,"Virtual Cortex v6.55.0",{1006,837,170,22},11.f,juce::Colour(0xff676767));
 }
 void VirtualCortexEditor::applyPreset(int index){auto set=[this](const char* id,float value){if(auto* p=processor.parameters.getParameter(id))p->setValueNotifyingHost(p->convertTo0to1(value));};if(index<2)return;set("gridMode",0.f);
  if(index==2){set("drive",.12f);set("tone",.7f);set("level",.65f);set("delayMix",.12f);set("reverbMix",.25f);set("ampBias",0.f);set("delayOn",1.f);set("reverbOn",1.f);}
