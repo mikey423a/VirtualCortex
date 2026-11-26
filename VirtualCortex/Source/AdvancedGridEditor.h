@@ -39,6 +39,8 @@ private:
  void layoutPage(){if(!vc::isAdvanced(type))return;refreshing=true;const auto& d=vc::advancedDefinitions[type-30];
   for(int i=0;i<8;++i){const int index=page*8+i;const bool exists=index<d.count;sliders[i].setVisible(exists&&!d.controls[index].toggle);toggles[i].setVisible(exists&&d.controls[index].toggle);if(!exists)continue;
    const auto& c=d.controls[index];sliders[i].setComponentID("advanced-"+juce::String(c.id));toggles[i].setComponentID("advanced-"+juce::String(c.id));sliders[i].setRange(c.low,c.high,0);sliders[i].setNumDecimalPlacesToDisplay((c.high-c.low)>100?1:3);sliders[i].setDoubleClickReturnValue(true,c.initial);toggles[i].setButtonText("ON");
+   const bool pitchDelay=type==static_cast<int>(vc::BlockType::PolyphonicPitchShift)&&index==2;
+   toggles[i].setTooltip(pitchDelay?"At 48 kHz the shifted signal arrives about 16 ms sooner.":"");
   }
   for(auto& b:loopButtons)b.setVisible(type==34);previous.setEnabled(page>0);next.setEnabled(page+1<pageCount());previous.setVisible(type!=34);next.setVisible(type!=34);refreshing=false;refresh();resized();
  }

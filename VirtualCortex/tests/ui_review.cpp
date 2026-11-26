@@ -338,6 +338,24 @@ int main(int argc,char** argv){
      if(i==0&&type==static_cast<int>(vc::BlockType::SpringReverb))capture("spring-reverb-822x600.png",822,600);
      if(i==0&&type>=static_cast<int>(vc::BlockType::StereoPlateReverb))
       capture("advanced-"+juce::String(type)+"-822x600.png",822,600);
+     if(type==static_cast<int>(vc::BlockType::PolyphonicPitchShift)&&i==2){
+      require(panel->getLocalBounds().contains(control->getBounds()),"Shorter Delay is clipped");
+      capture("pitch-shorter-delay-2560x1440.png",2560,1440);
+      capture("pitch-shorter-delay-822x600.png",822,600);
+      juce::MemoryBlock saved;
+      processor->getStateInformation(saved);
+      auto legacy=juce::AudioProcessor::getXmlFromBinary(saved.getData(),(int)saved.getSize());
+      require(legacy!=nullptr,"Pitch preset XML invalid");
+      const juce::String property{"slot_2_7_advanced_ppShortDelay"};
+      require(legacy->hasAttribute(property),"Shorter Delay missing from preset");
+      legacy->removeAttribute(property);
+      juce::MemoryBlock oldPreset;
+      juce::AudioProcessor::copyXmlToBinary(*legacy,oldPreset);
+      processor->setStateInformation(oldPreset.getData(),(int)oldPreset.getSize());
+      require(processor->getAdvancedValues(2,7)[i]==0.f,"Earlier pitch preset enabled Shorter Delay");
+      processor->setStateInformation(saved.getData(),(int)saved.getSize());
+      require(processor->getAdvancedValues(2,7)[i]==1.f,"Pitch preset lost Shorter Delay");
+     }
      if(type==31&&i==19){
       capture("grid-reverb-tail-detail-2560x1440.png",2560,1440);
       capture("grid-reverb-tail-detail-822x600.png",822,600);

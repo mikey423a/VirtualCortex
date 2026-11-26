@@ -6,6 +6,19 @@ The existing workflow builds standalone EXE/VST3 with MSVC on Windows Server 202
 
 Current fullscreen uses the full display width at 2560x1440; controls preserve rounded-square blocks and circular knobs. F11 toggles standalone fullscreen and Esc restores windowed mode. See current routing notes for limitations. The historical notes below describe earlier versions and do not supersede the current status.
 
+## Advanced effects in the offline WAV renderer (6.55 candidate)
+
+Use the exact grid device name in quotes. The optional `advanced` line sets a control by ID in native units. Switches take `0` or `1`. The renderer uses the effect defaults for omitted controls and the configured fallback tempo for synced effects.
+
+```text
+lane 0 on
+slot 0 0 "Polyphonic Pitch Shift" on
+advanced 0 0 ppTranspose -2
+advanced 0 0 ppShortDelay 1
+```
+
+Save the example as `grid.txt` and run `virtualcortex_render input.wav output.wav --grid grid.txt`. Use the `advancedDefinitions` table in [AdvancedGridParameters.h](Source/DSP/AdvancedGridParameters.h) for device names, control IDs, ranges and defaults. This is a source candidate feature. See the [verification notes](../validation/EFFECTS-FOLLOWUP-6.55.md).
+
 ## 6.12.0 display and fullscreen update
 
 The standalone app has a FULL SCREEN button in the header. F11 toggles fullscreen; Esc exits it. The previous window bounds are restored on exit. Fullscreen controls are limited to the standalone application so a VST3 cannot take over a DAW window.

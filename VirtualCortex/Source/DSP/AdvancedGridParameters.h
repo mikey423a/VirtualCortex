@@ -220,9 +220,10 @@ inline constexpr std::array<AdvancedDefinition,lastAdvanced-firstAdvanced+1> adv
   {"teBpm","FALLBACK BPM",20.f,300.f,120.f,false},
   {"teBeats","DELAY BEATS",.125f,4.f,1.f,false},
  }}},
- {"Polyphonic Pitch Shift",2,{{
+ {"Polyphonic Pitch Shift",3,{{
   {"ppTranspose","TRANSPOSE (st)",-12.f,12.f,-2.f,false},
   {"ppMix","MIX",0.f,1.f,1.f,false},
+  {"ppShortDelay","SHORTER DELAY",0.f,1.f,0.f,true},
  }}},
 }};
 using AdvancedValues=std::array<float,advancedCapacity>;

@@ -11,6 +11,8 @@ These effects are available under Playable Only in the catalog and in the grid d
 | Tape Echo | Time, feedback, drive, tone, wow, flutter, stereo spread, mix and optional tempo sync with fallback BPM and beats. Separate tracks filter and saturate recirculated repeats. Delay-time changes move the read head gradually. Nominal time is capped at 2 s before spread and modulation. |
 | Polyphonic Pitch Shift | Transpose −12 to +12 semitones and mix. A phase-locked spectral shifter processes chords directly. Zero transposition and zero mix can pass dry audio exactly. Transposed wet audio has a nominal 42.7 ms delay at 48 and 96 kHz and 46.4 ms at 44.1 kHz. This delay is internal to the effect and the host receives no separate compensation for that grid path. |
 
+See the [effects follow-up](EFFECTS-FOLLOWUP-6.55.md) for the optional shorter pitch delay, the stereo routing fix, and advanced effects in the offline renderer.
+
 ## Portable verification
 
 GCC built and ran 32/32 portable C++ test targets. The characterization tests render at 44.1, 48 and 96 kHz, exercise maximum delay storage at 8 and 192 kHz, and include sustained tones, synthetic chords, impulses and setting changes. The advanced-grid tests verify all 18 advanced types through grid moves and serialization. The six new processors render wet audio through the mono grid. Host and fallback tempo renders matched the corresponding manual-time configuration sample for sample. The catalog generation and registry/identity checks passed. The unchanged HTML importer fixture was unavailable locally because BeautifulSoup was absent.

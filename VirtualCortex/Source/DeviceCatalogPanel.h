@@ -93,7 +93,7 @@ private:
    case vc::BlockType::RotarySpeaker:info+="\nSeparate horn and drum motion with selectable slow and fast speeds.";break;
    case vc::BlockType::ReverseDelay:info+="\nOverlapping reverse repeats with swell and optional tempo sync.";break;
    case vc::BlockType::TapeEcho:info+="\nTape-inspired repeats with saturation, wow, flutter and optional tempo sync.";break;
-   case vc::BlockType::PolyphonicPitchShift:info+="\nShifts chords up or down an octave. The wet path adds about 32–64 ms of latency, depending on sample rate.";break;
+   case vc::BlockType::PolyphonicPitchShift:info+="\nShifts chords up or down an octave. At 48 kHz, Shorter Delay reduces nominal wet-path latency from 42.7 ms to 26.7 ms.";break;
    default:break;
   }
   if(e->implementationType==28||e->implementationType==29)info+="\nPlacement: global input processor.\n";

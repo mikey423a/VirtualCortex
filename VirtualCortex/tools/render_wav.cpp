@@ -10,6 +10,7 @@
 #include <fstream>
 #include <cstring>
 #include <iostream>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -29,8 +30,10 @@ int main(int argc,char** argv){
   grid.set(0,0,{vc::BlockType::Gate,true});grid.set(0,1,{vc::BlockType::Amp,true});grid.set(0,2,{vc::BlockType::Cabinet,true});grid.set(0,3,{vc::BlockType::EQ,true});
   grid.set(1,0,{vc::BlockType::Amp,true});grid.set(1,1,{vc::BlockType::Delay,true});grid.set(1,2,{vc::BlockType::Reverb,true});
   vc::PortableAudioEngine engine;
+  std::optional<vc::OfflineGridConfig> offline;
   if(!gridPath.empty()) {
-   const auto config=vc::loadOfflineGridConfig(gridPath);
+   offline=vc::loadOfflineGridConfig(gridPath);
+   const auto& config=*offline;
    if(!engine.configure(config.grid,config.lanes))throw std::runtime_error("Invalid custom grid");
    for(std::size_t row=0;row<4;++row)for(std::size_t col=0;col<8;++col) {
     if(!engine.setSlotParameters(row,col,config.params[row][col]))throw std::runtime_error("Invalid grid parameters");
@@ -42,6 +45,15 @@ int main(int argc,char** argv){
    }
   } else if(!engine.configure(grid,{{true,true,false,false}}))throw std::runtime_error("Invalid grid");
   engine.prepare(w.rate);
+  if(offline){
+   for(std::size_t row=0;row<4;++row)for(std::size_t col=0;col<8;++col){
+    const auto& slot=*offline->grid.get(row,col);
+    const int type=static_cast<int>(slot.type);
+    if(!offline->lanes[row]||!slot.enabled||!vc::isAdvanced(type))continue;
+    engine.prepareAdvancedSlot(row,col,type);
+    engine.configureAdvancedSlot(row,col,offline->advanced[row][col],0.f);
+   }
+  }
   if(!irPath.empty()) {
    const auto ir=vc::loadCabinetIRWav(irPath,w.rate,vc::PortableAudioEngine::maxIrTaps);
    if(!engine.setCabinetIR(0,2,ir.taps.data(),ir.taps.size())) throw std::runtime_error("Cannot install cabinet IR");

@@ -268,17 +268,21 @@ void checkTape(double rate) {
           <<first<<" / "<<second<<" / "<<drivenFirst<<'\n';
 }
 
-void checkPitch(double rate,float semitones,bool lowChord=false) {
- vc::PolyphonicPitchShift shifted;
+void checkPitch(double rate,float semitones,bool lowChord=false,bool shortDelay=false) {
+ vc::PolyphonicPitchShift shifted(shortDelay);
  shifted.prepare(rate);
- shifted.configure(semitones,1.f);
+ shifted.configure(semitones,1.f,shortDelay);
  const std::array<double,3> notes=lowChord
      ?std::array<double,3>{61.735412657,92.498605677,123.470825314}
      :std::array<double,3>{220.,329.6275569,493.8833013};
  std::array<Band,3> pitched{},dry{};
  const double ratio=std::exp2(semitones/12.);
- const auto latency=shifted.wetLatencySamples();
- check(latency/rate>=.03&&latency/rate<=.065,"Unexpected pitch processing window");
+ const auto latency=shifted.wetLatencySamples(shortDelay);
+ if(shortDelay){
+  check(latency*8==shifted.wetLatencySamples()*5,"Unexpected shorter pitch processing window");
+ }else{
+  check(latency/rate>=.03&&latency/rate<=.065,"Unexpected pitch processing window");
+ }
  float rightPeak=0.f;
  double total=0.;
  for(int i=0;i<static_cast<int>(rate*1.4);++i){
@@ -313,15 +317,15 @@ void checkPitch(double rate,float semitones,bool lowChord=false) {
  shifted.configure(-12.f,0.f);
  check(shifted.process(.2f,-.3f)==Frame{.2f,-.3f},"Zero-mix pitch shift changed dry signal");
  std::cout<<"pitch "<<rate<<" Hz "<<semitones<<" st nominal "<<1000.*latency/rate
-          <<" ms wet delay, "<<(lowChord?"low ":"")<<"chord amplitudes "<<pitched[0].amplitude()<<" / "<<pitched[1].amplitude()
+          <<" ms wet delay ("<<(shortDelay?"shorter":"standard")<<"), "<<(lowChord?"low ":"")<<"chord amplitudes "<<pitched[0].amplitude()<<" / "<<pitched[1].amplitude()
           <<" / "<<pitched[2].amplitude()<<'\n';
 }
 
-void checkPitchNyquist() {
+void checkPitchNyquist(bool shortDelay=false) {
  constexpr double rate=48000.;
- vc::PolyphonicPitchShift shift;
+ vc::PolyphonicPitchShift shift(shortDelay);
  shift.prepare(rate);
- shift.configure(12.f,1.f);
+ shift.configure(12.f,1.f,shortDelay);
  Band expected,folded;
  for(int i=0;i<48000;++i){
   const double seconds=i/rate;
@@ -335,6 +339,98 @@ void checkPitchNyquist() {
  check(expected.amplitude()>.09&&folded.amplitude()<.001,"Pitch conversion folded an above-Nyquist voice");
  std::cout<<"pitch octave-up low voice "<<expected.amplitude()
           <<", at 14 kHz fold frequency "<<folded.amplitude()<<'\n';
+}
+
+void checkPitchLatency(double rate) {
+ vc::PolyphonicPitchShift standard,shorter(true);
+ standard.prepare(rate);
+ shorter.prepare(rate);
+ constexpr float almostUnison=.0001f;
+ standard.configure(almostUnison,1.f);
+ shorter.configure(almostUnison,1.f,true);
+ const auto earlier=shorter.wetLatencySamples(true),later=standard.wetLatencySamples();
+ // Three separated, FFT-bin-centred tones probe the wet path. At almost
+ // unison, transposition is too small to affect the comparison appreciably.
+ std::vector<float> input(static_cast<std::size_t>(rate*.27));
+ double errors[2][3]{},referenceEnergy=0.;
+ for(std::size_t i=0;i<input.size();++i){
+  const auto phase=static_cast<double>(i)/(2*later);
+  input[i]=.08f*(tone(31*phase)+tone(127*phase)+tone(211*phase));
+  const float result[]{standard.process(input[i],0.f)[0],shorter.process(input[i],0.f)[0]};
+  if(i<3*later)continue;
+  referenceEnergy+=input[i]*input[i];
+  const std::size_t delay[]{later,earlier};
+  for(std::size_t path=0;path<2;++path){
+   for(std::size_t offset=0;offset<3;++offset){
+    const float difference=result[path]-input[i-delay[path]+offset-1];
+    errors[path][offset]+=difference*difference;
+   }
+  }
+ }
+ for(const auto& path:errors){
+  check(path[1]<referenceEnergy*.005,"Selected pitch latency does not align the rendered signal");
+  check(path[1]<.12*std::min(path[0],path[2]),"Pitch latency misaligned by a frame");
+ }
+ std::cout<<"pitch alignment "<<rate<<" Hz "<<later<<" -> "<<earlier<<" frames; normalized error "
+          <<errors[0][1]/referenceEnergy<<" / "<<errors[1][1]/referenceEnergy<<'\n';
+}
+
+void checkShortDelayToggle() {
+ constexpr double rate=48000.;
+ constexpr int switchSample=12000,fadeSamples=960;
+ constexpr int reverseAt=500;
+ vc::PolyphonicPitchShift standard,shorter(true),live(true);
+ for(auto* p:{&standard,&shorter,&live})p->prepare(rate);
+ standard.configure(-2.f,1.f);
+ shorter.configure(-2.f,1.f,true);
+ live.configure(-2.f,1.f);
+ Frame previous{};
+ float maximum=0.f;
+ double differenceEnergy=0.;
+ for(int i=0;i<2*switchSample;++i){
+  if(i==switchSample||i==switchSample+2*fadeSamples)live.configure(-2.f,1.f,true);
+  if(i==switchSample+reverseAt||i==switchSample+4*fadeSamples)live.configure(-2.f,1.f,false);
+  const float l=.16f*tone(440.*i/rate),r=.09f*tone(287.*i/rate);
+  const auto a=standard.process(l,r),b=shorter.process(l,r),y=live.process(l,r);
+  const int age=i-switchSample;
+  if(age<0|| (age>=2*reverseAt&&age<2*fadeSamples)||age>=5*fadeSamples)
+   check(y==a,"Shorter Delay did not restore the standard path exactly");
+  if(age>=3*fadeSamples&&age<4*fadeSamples)
+   check(y==b,"Shorter Delay did not reach the continuously running shorter path exactly");
+  if(age>=0&&age<5*fadeSamples){
+   maximum=std::max(maximum,std::abs(y[0]-previous[0]));
+   differenceEnergy+=(a[0]-y[0])*(a[0]-y[0]);
+  }
+  previous=y;
+ }
+ check(differenceEnergy>1.,"Shorter Delay toggle failed to select different output");
+ check(maximum<.045f,"Shorter Delay toggle introduced a large discontinuity in the sustained fixture");
+ live.prepare(rate);
+ live.configure(-12.f,0.f,true);
+ for(int i=0;i<4000;++i)
+  check(live.process(.2f,-.3f)==Frame{.2f,-.3f},"Shorter Delay changed the zero-mix dry path");
+ std::cout<<"pitch delay toggle max sample step "<<maximum<<"; reversal and both endpoints matched\n";
+}
+
+void checkPitchRouting(bool shortDelay) {
+ constexpr double rate=48000.;
+ vc::PolyphonicPitchShift stereo(true),routed(true);
+ for(auto* effect:{&stereo,&routed}){
+  effect->prepare(rate);
+  effect->configure(-5.f,1.f,shortDelay);
+ }
+ for(int i=0;i<48000;++i){
+  const float left=.16f*tone(440.*i/rate);
+  const bool isMono=i>=14000&&i<25317;
+  // First diverge from identical stereo, then pass identical samples for
+  // the mono section so both input histories are directly comparable.
+  const float right=i<7123||isMono?left:.11f*tone(287.*i/rate);
+  const auto reference=stereo.process(left,right);
+  const auto switched=routed.process(left,right,!isMono);
+  check(reference[0]==switched[0],"Routing mode switch changed the pitch left channel");
+  if(isMono)check(switched[0]==switched[1],"Pitch mono output did not duplicate the left channel");
+  else check(reference[1]==switched[1],"Pitch right channel lost spectral history after mono routing");
+ }
 }
 
 void checkPitchTransitions() {
@@ -378,6 +474,8 @@ int main() {
    checkReverse(rate);
    checkTape(rate);
    checkPitch(rate,-5.f);
+   checkPitch(rate,-5.f,true,true);
+   checkPitchLatency(rate);
   }
   checkLongestDelayBuffers(8000.);
   checkLongestDelayBuffers(192000.);
@@ -386,6 +484,10 @@ int main() {
   checkPitch(48000.,-2.f,true);
   checkPitch(48000.,-5.f,true);
   checkPitchNyquist();
+  checkPitchNyquist(true);
+  checkShortDelayToggle();
+  checkPitchRouting(false);
+  checkPitchRouting(true);
   checkPitchTransitions();
   std::cout<<"PASS: all six new processors\n";
  }catch(const std::exception& error){
