@@ -285,6 +285,101 @@ static void checkHarmonicTremolo(double rate){
  std::cout<<"HARMONIC_TREMOLO rate="<<rate<<" low_phase_ratio="<<low<<" high_phase_ratio="<<high
           <<" fallback_sample="<<fallback<<" host_sync_sample="<<synced<<"\n";
 }
+static void checkSpringReverb(double rate){
+ const int type=static_cast<int>(BlockType::SpringReverb);
+ PortableAudioEngine engine;
+ SignalGrid grid;
+ check(grid.set(0,0,{BlockType::SpringReverb,true}),"Spring Reverb grid type not registered");
+ engine.prepareAdvancedSlot(0,0,type);
+ check(engine.configure(grid,{true,false,false,false}),"Configure Spring Reverb");
+ auto settings=advancedDefaults(type);
+ auto prepare=[&]{
+  engine.prepare(rate,64);
+  engine.configureAdvancedSlot(0,0,settings,0.f);
+ };
+ auto tick=[&](float left,float right){
+  std::array<float,2> frame{left,right};
+  check(engine.process(frame.data(),1,2),"Render Spring Reverb");
+  check(std::isfinite(frame[0])&&std::isfinite(frame[1]),"Spring Reverb produced non-finite audio");
+  return frame;
+ };
+ settings[5]=0.f;
+ prepare();
+ for(int i=0;i<1000;++i){
+  const float x=.23f*std::sin(i*.125f);
+  check(tick(x,-.3f*x)==std::array<float,2>{x,-.3f*x},"Spring Reverb at zero Mix must pass dry exactly");
+ }
+ settings[5]=1.f;
+ settings[3]=1.f;
+ const int firstDrip=static_cast<int>(std::lround(.0133*rate));
+ const int firstTail=firstDrip+static_cast<int>(std::lround(.0297*rate));
+ auto frontEnergy=[&](float drip,float tension){
+  settings[3]=drip;settings[2]=tension;
+  prepare();
+  double energy=0.;
+  for(int i=0;i<firstTail;++i){
+   const auto y=tick(i==0?.5f:0.f,0.f);
+   check(y[1]==0.f,"Unity width Spring Reverb leaked into the quiet channel");
+   if(i<firstDrip)check(y[0]==0.f,"Full-wet Spring Reverb leaked dry or arrived early");
+   energy+=y[0]*y[0];
+  }
+  return energy;
+ };
+ const double drip=frontEnergy(1.f,.5f);
+ check(drip>1.e-5&&frontEnergy(0.f,.5f)==0.,"Drip control did not isolate the early reflection");
+ check(std::abs(frontEnergy(1.f,.05f)-frontEnergy(1.f,.95f))>1.e-5,
+       "Tension did not alter the early impulse response");
+
+ settings[2]=.5f;settings[3]=0.f;
+ struct Measures {double tail=0.,ending=0.,highBand=0.;float peak=0.f;};
+ auto measure=[&](float dwell,float tone){
+  settings[0]=dwell;settings[1]=tone;
+  prepare();
+  Measures result;
+  float previous=0.f;
+  const int end=static_cast<int>(rate*3.5);
+  for(int i=0;i<end;++i){
+   const float y=tick(i==0?.75f:0.f,0.f)[0];
+   result.peak=std::max(result.peak,std::abs(y));
+   const double time=i/rate;
+   if(time>.45&&time<.75)result.tail+=y*y;
+   if(time>3.2)result.ending+=y*y;
+   if(time>.09&&time<.45)result.highBand+=(y-previous)*(y-previous);
+   previous=y;
+  }
+  return result;
+ };
+ const auto shortTail=measure(.25f,4200.f),longTail=measure(3.f,4200.f);
+ const auto dark=measure(1.6f,900.f),bright=measure(1.6f,9000.f);
+ const auto maximum=measure(5.f,9000.f);
+ check(longTail.tail>.00001&&longTail.tail>100.*shortTail.tail,"Dwell did not extend the spring tail");
+ check(bright.highBand>2.*dark.highBand,"Tone did not increase high-frequency tail energy");
+ check(maximum.peak<.7f&&maximum.ending<maximum.tail*.02,"Maximum Dwell tail rang up");
+
+ settings=advancedDefaults(type);settings[4]=0.f;settings[5]=1.f;
+ prepare();
+ double collapseEnergy=0.;
+ for(int i=0;i<int(rate*.1);++i){
+  const auto y=tick(i==0?.5f:0.f,0.f);
+  check(y[0]==y[1],"At zero Width the wet response must be mono");
+  collapseEnergy+=y[0]*y[0];
+ }
+ check(collapseEnergy>1.e-5,"Mono wet blend was silent");
+ prepare();
+ double monoEnergy=0.;
+ for(int i=0;i<int(rate*.1);++i){
+  float x=i==0?.5f:0.f;
+  check(engine.process(&x,1,1),"Render Spring Reverb in mono");
+  monoEnergy+=x*x;
+ }
+ check(monoEnergy>1.e-5,"Mono grid lost Spring Reverb");
+ prepare();
+ for(int i=0;i<int(rate*.075);++i)check(tick(0.f,0.f)==std::array<float,2>{},"Restart did not clear Spring Reverb state");
+ std::cout<<"SPRING_REVERB rate="<<rate<<" first_drip_ms="<<1000.*firstDrip/rate<<" early_energy="<<drip
+          <<" short_tail="<<shortTail.tail<<" long_tail="<<longTail.tail
+          <<" dark_high_band="<<dark.highBand<<" bright_high_band="<<bright.highBand
+          <<" max_dwell_late_energy="<<maximum.ending<<"\n";
+}
 int main(){try{
  for(int type=firstAdvanced;type<=lastAdvanced;++type){
   PortableAudioEngine moved,reference;moved.prepare(8000);reference.prepare(8000);
@@ -311,6 +406,7 @@ int main(){try{
   checkStereoWidth(rate);
   checkStereoLinkedCompressor(rate);
   checkHarmonicTremolo(rate);
+  checkSpringReverb(rate);
  }
- std::cout<<"PASS: all eleven advanced types preserve sample-identical tails/state through moves\n";
+ std::cout<<"PASS: all twelve advanced types preserve sample-identical tails/state through moves\n";
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

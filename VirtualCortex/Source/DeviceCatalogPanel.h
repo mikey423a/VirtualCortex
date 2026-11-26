@@ -85,6 +85,8 @@ private:
    info+="\nStereo peak compressor with shared gain, parallel mix, and an optional high-pass detector.\n";
   if(e->implementationType==static_cast<int>(vc::BlockType::HarmonicTremolo))
    info+="\nAlternates low- and high-band level with adjustable stereo phase and optional tempo sync.\n";
+  if(e->implementationType==static_cast<int>(vc::BlockType::SpringReverb))
+   info+="\nSpring-inspired stereo reverb with a bright early drip and an adjustable resonant tail.\n";
   if(e->implementationType==28||e->implementationType==29)info+="\nPlacement: global input processor.\n";
   else if(e->implementationType>=23&&e->implementationType<=27)info+="\nPlacement: global post-chain processor.\n";
   else if(e->implementationType>0)info+="\nAction adds this original processor to the selected grid slot. Enable GRID ENGINE to hear grid processing.\n";

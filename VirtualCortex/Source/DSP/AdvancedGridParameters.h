@@ -3,7 +3,7 @@
 #include <cmath>
 #include <algorithm>
 namespace vc {
-inline constexpr int firstAdvanced=30,lastAdvanced=40,advancedCapacity=24;
+inline constexpr int firstAdvanced=30,lastAdvanced=41,advancedCapacity=24;
 inline constexpr bool isAdvanced(int type) noexcept {return type>=firstAdvanced&&type<=lastAdvanced;}
 struct AdvancedControl {const char* id;const char* label;float low,high,initial;bool toggle;};
 struct AdvancedDefinition {const char* name;int count;std::array<AdvancedControl,advancedCapacity> controls;};
@@ -156,6 +156,14 @@ inline constexpr std::array<AdvancedDefinition,lastAdvanced-firstAdvanced+1> adv
   {"htSync","TEMPO SYNC",0.f,1.f,0.f,true},
   {"htBpm","FALLBACK BPM",20.f,300.f,120.f,false},
   {"htBeats","BEATS PER CYCLE",.125f,4.f,1.f,false},
+ }}},
+ {"Spring Reverb",6,{{
+  {"spDwell","DWELL (s)",.25f,5.f,1.6f,false},
+  {"spTone","TONE (Hz)",900.f,9000.f,4200.f,false},
+  {"spTension","TENSION",0.f,1.f,.5f,false},
+  {"spDrip","DRIP",0.f,1.f,.65f,false},
+  {"spWidth","WIDTH",0.f,1.5f,1.f,false},
+  {"spMix","MIX",0.f,1.f,.28f,false},
  }}},
 }};
 using AdvancedValues=std::array<float,advancedCapacity>;

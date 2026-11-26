@@ -1,0 +1,9 @@
+# 6.55 Spring Reverb
+
+**Spring Reverb** is an original grid effect in the Reverb category. It uses a dispersion stage, a bright early reflection, and two damped feedback lines per channel. Search for **Spring Reverb** in the playable catalog and add it to a slot. Dwell controls feedback decay, Tone controls loop damping, and Tension changes dispersion. Drip controls the early reflection independently of the tail. Width shapes the wet stereo image and Mix blends dry and wet. Dwell is a nominal feedback control; audible decay depends on Tone and the input. Delay storage is allocated on preparation and each slot has independent state.
+
+Tests at 44.1, 48, and 96 kHz cover exact dry output at zero Mix, full-wet onset timing, channel isolation at unity width, mono width and mono grids, short and long tails, Tone and Tension, maximum Dwell decay, slot moves, type serialization, and silence after restart. The stereo impulse fixture at 48 kHz measured the first left wet reflection at 13.29 ms with Drip on. Turning Drip off left the early window silent through the first tank arrival. The 3 s Dwell setting retained more energy than the 0.25 s setting in the 450–750 ms window. These measurements describe the fixture. Musical listening and comparison with an amplifier spring tank are pending.
+
+All 31 portable C++ targets and the catalog generation and identity checks passed locally. The advanced-grid target passed AddressSanitizer and UndefinedBehaviorSanitizer with leak checks disabled.
+
+The registry has 40 playable entries, including separate grid and global placements, and 689 entries from the existing reference snapshot. Native fixtures cover catalog search, insertion, all editor controls, preset and scene recall, and captures at 2560 × 1440 and 822 × 600. Windows tests and screenshot review are pending. The candidate stays off the build branches until the December 1 Actions reset. Version 6.54 remains the latest verified installer.

@@ -241,7 +241,8 @@ public:
    const auto result=mode==ParallelGrid::Mode::DualMono?routing_.processFrame(input,mode,mono):
     routing_.processStereoFrame(input,mode,[&](std::size_t row,std::size_t col,BlockType block,std::array<float,2> frame) noexcept {
      if(isAdvanced((int)block)&&advancedSlots_[row][col]){
-      if(channels==1&&(block==BlockType::StereoWidth||block==BlockType::StereoLinkedCompressor||block==BlockType::HarmonicTremolo)){
+      if(channels==1&&(block==BlockType::StereoWidth||block==BlockType::StereoLinkedCompressor||
+                       block==BlockType::HarmonicTremolo||block==BlockType::SpringReverb)){
        frame[0]=mono(0,row,col,block,frame[0]);
        return frame;
       }

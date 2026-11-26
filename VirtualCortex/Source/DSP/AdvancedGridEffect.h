@@ -10,6 +10,7 @@
 #include "StereoWidth.h"
 #include "StereoLinkedCompressor.h"
 #include "HarmonicTremolo.h"
+#include "SpringReverb.h"
 #include <memory>
 namespace vc {
 // One independently owned effect per slot. Construction/prepare/destruction are
@@ -24,10 +25,11 @@ public:
    case 38:width=std::make_unique<StereoWidth>();break;
    case 39:linkedCompressor=std::make_unique<StereoLinkedCompressor>();break;
    case 40:harmonicTremolo=std::make_unique<HarmonicTremolo>();break;
+   case 41:springReverb=std::make_unique<SpringReverb>();break;
   }
  }
  int kind()const noexcept{return type;}
- void prepare(double rate){fs=rate;mix=0;note=-1;velocity=0;if(delay)delay->prepare(rate);if(reverb)reverb->prepare(rate);if(echo)echo->prepare(rate);if(pitch)pitch->prepare(rate);if(loop)loop->prepare(rate);if(synth)synth->prepare(rate);if(crusher)crusher->prepare(rate);if(bassDrive)bassDrive->prepare(rate);if(width)width->prepare(rate);if(linkedCompressor)linkedCompressor->prepare(rate);if(harmonicTremolo)harmonicTremolo->prepare(rate);}
+ void prepare(double rate){fs=rate;mix=0;note=-1;velocity=0;if(delay)delay->prepare(rate);if(reverb)reverb->prepare(rate);if(echo)echo->prepare(rate);if(pitch)pitch->prepare(rate);if(loop)loop->prepare(rate);if(synth)synth->prepare(rate);if(crusher)crusher->prepare(rate);if(bassDrive)bassDrive->prepare(rate);if(width)width->prepare(rate);if(linkedCompressor)linkedCompressor->prepare(rate);if(harmonicTremolo)harmonicTremolo->prepare(rate);if(springReverb)springReverb->prepare(rate);}
  void configure(const AdvancedValues& v,float hostTempo=0) noexcept {
   values=v;auto tempo=[&](int i){return hostTempo>0?hostTempo:v[i];};
   switch(type){
@@ -46,6 +48,7 @@ public:
     const float rateHz=v[5]>.5f?1000.f/sequenceStepMilliseconds(0.f,tempo(6),v[7],true):v[0];
     harmonicTremolo->configure(rateHz,v[1],v[2],v[3],v[4]);break;
    }
+   case 41:springReverb->configure(v[0],v[1],v[2],v[3],v[4],v[5]);break;
   }
  }
  std::array<float,2> process(float l,float r,bool stereo=true) noexcept {
@@ -58,6 +61,7 @@ public:
   if(width)return width->process(l,r);
   if(linkedCompressor)return linkedCompressor->process(l,r);
   if(harmonicTremolo)return harmonicTremolo->process(l,r,stereo);
+  if(springReverb)return springReverb->process(l,r);
   return {l,r};
  }
  void command(unsigned bits)noexcept {if(loop)loop->command(bits);}
@@ -71,5 +75,6 @@ private:
  std::unique_ptr<StereoWidth> width;
  std::unique_ptr<StereoLinkedCompressor> linkedCompressor;
  std::unique_ptr<HarmonicTremolo> harmonicTremolo;
+ std::unique_ptr<SpringReverb> springReverb;
 };
 }
