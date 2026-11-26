@@ -71,6 +71,17 @@ juce::Colour CortexBlockButton::colourFor(int type){
  if(type==static_cast<int>(vc::BlockType::StereoLinkedCompressor))return juce::Colour(0xffe6ad55);
  if(type==static_cast<int>(vc::BlockType::HarmonicTremolo))return juce::Colour(0xffab7af0);
  if(type==static_cast<int>(vc::BlockType::SpringReverb))return juce::Colour(0xff61fbd8);
+ if(type>=static_cast<int>(vc::BlockType::StereoPlateReverb)&&vc::isAdvanced(type)){
+  switch(static_cast<vc::BlockType>(type)){
+   case vc::BlockType::StereoPlateReverb:return juce::Colour(0xff5fded3);
+   case vc::BlockType::ShimmerReverb:return juce::Colour(0xff92ebc4);
+   case vc::BlockType::RotarySpeaker:return juce::Colour(0xffb198ed);
+   case vc::BlockType::ReverseDelay:return juce::Colour(0xff73bdf3);
+   case vc::BlockType::TapeEcho:return juce::Colour(0xffe8aa60);
+   case vc::BlockType::PolyphonicPitchShift:return juce::Colour(0xffc193fe);
+   default:break;
+  }
+ }
  if(vc::isAdvanced(type))type-=7;
  const juce::uint32 values[]={0xff41454a,0xffd8a944,0xfff25562,0xff57d3bf,0xff4097ef,0xff43d8c9,0xff61fbd8,0xff9265ff,0xffe6ad55,0xffee8641,0xffe6546d,0xffb68af5,0xff829cff,0xffda88de,0xffd8bf55,0xff64bed6,0xffae81ed,0xffe28aaf,0xffa0b99c,0xff6fb8df,0xff75a5ec,0xff6bdbcb,0xffa0a7ad,0xff61fbd8,0xff61fbd8,0xffd8a944,0xffd8a944,0xff749bff,0xffeac967,0xff63dab5};
  return juce::Colour(values[juce::jlimit(0,29,type)]);
@@ -84,6 +95,13 @@ juce::String CortexBlockButton::nameFor(int type){
 void CortexBlockButton::drawIcon(juce::Graphics& g,juce::Rectangle<float> r,int type,juce::Colour colour){
  if(type==32||type==33)type=5;else if(type==35)type=7;
  if(type==30)type=5;else if(type==31)type=6;
+ switch(static_cast<vc::BlockType>(type)){
+  case vc::BlockType::StereoPlateReverb:case vc::BlockType::ShimmerReverb:type=6;break;
+  case vc::BlockType::RotarySpeaker:type=11;break;
+  case vc::BlockType::ReverseDelay:case vc::BlockType::TapeEcho:type=5;break;
+  case vc::BlockType::PolyphonicPitchShift:type=16;break;
+  default:break;
+ }
  g.setColour(colour);const auto cx=r.getCentreX(),cy=r.getCentreY();const auto u=r.getWidth()/24.f;
  juce::Path p;
  if(type==1){
@@ -696,7 +714,7 @@ juce::StringArray VirtualCortexEditor::deviceNames() const{
  case 28:return {"Prism lead","Sub bass"};
  case 29:return {"Digital staircase","Filter stutter","Octave steps"};
  case 26:return {"Interval staircase","Octave wander"};
- case 32:case 33:case 34:case 35:case 36:case 37:case 38:case 39:case 40:case 41:return {"Place device in selected slot"};
+ case 32:case 33:case 34:case 35:case 36:case 37:case 38:case 39:case 40:case 41:case 42:case 43:case 44:case 45:case 46:case 47:return {"Place device in selected slot"};
  case 31:return {"Place stereo reverb in selected slot"};
  case 30:return {"Place stereo delay in selected slot"};
  case 27:return {"Session looper"};

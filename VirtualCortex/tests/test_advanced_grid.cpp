@@ -380,6 +380,55 @@ static void checkSpringReverb(double rate){
           <<" dark_high_band="<<dark.highBand<<" bright_high_band="<<bright.highBand
           <<" max_dwell_late_energy="<<maximum.ending<<"\n";
 }
+static void checkNewEffectMonoGrid(double rate){
+ constexpr std::array<int,6> mixControls{5,5,7,5,7,1};
+ for(std::size_t index=0;index<mixControls.size();++index){
+  const int type=static_cast<int>(BlockType::StereoPlateReverb)+static_cast<int>(index);
+  PortableAudioEngine engine;
+  SignalGrid grid;
+  engine.prepare(rate,64);
+  check(grid.set(0,0,{static_cast<BlockType>(type),true}),"Register new effect in mono grid");
+  check(engine.configure(grid,{true,false,false,false}),"Configure mono grid");
+  engine.prepareAdvancedSlot(0,0,type);
+  auto settings=advancedDefaults(type);
+  settings[mixControls[index]]=1.f;
+  engine.configureAdvancedSlot(0,0,settings,120.f);
+
+  double wetEnergy=0.,difference=0.;
+  for(int i=0;i<static_cast<int>(rate*.9);++i){
+   const float dry=i<static_cast<int>(rate*.3)?.15f*std::sin(i*220.*2.*timefx::pi/rate):0.f;
+   float output=dry;
+   check(engine.process(&output,1,1),"Render new effect in mono grid");
+   check(std::isfinite(output),"New effect produced nonfinite mono output");
+   wetEnergy+=output*output;
+   difference+=(output-dry)*(output-dry);
+  }
+  check(wetEnergy>1.e-5&&difference>1.e-5,"New effect lost its wet path in mono");
+ }
+}
+
+static void checkNewDelayTempo(double rate,BlockType block,int sync,int tempo,int beats){
+ const auto type=static_cast<int>(block);
+ for(float host:{0.f,150.f}){
+  AdvancedGridEffect reference(type),synced(type);
+  reference.prepare(rate);
+  synced.prepare(rate);
+  auto settings=advancedDefaults(type);
+  settings[0]=host>0.f?200.f:250.f;
+  reference.configure(settings);
+  settings[0]=489.f;
+  settings[sync]=1.f;
+  settings[tempo]=120.f;
+  settings[beats]=.5f;
+  synced.configure(settings,host);
+  for(int i=0;i<static_cast<int>(rate*.7);++i){
+   const float input=i==430?.6f:0.f;
+   check(reference.process(input,-.4f*input)==synced.process(input,-.4f*input),
+         "New delay tempo sync did not follow host or fallback BPM");
+  }
+ }
+}
+
 int main(){try{
  for(int type=firstAdvanced;type<=lastAdvanced;++type){
   PortableAudioEngine moved,reference;moved.prepare(8000);reference.prepare(8000);
@@ -407,6 +456,9 @@ int main(){try{
   checkStereoLinkedCompressor(rate);
   checkHarmonicTremolo(rate);
   checkSpringReverb(rate);
+  checkNewEffectMonoGrid(rate);
  }
- std::cout<<"PASS: all twelve advanced types preserve sample-identical tails/state through moves\n";
+ checkNewDelayTempo(48000.,BlockType::ReverseDelay,6,7,8);
+ checkNewDelayTempo(48000.,BlockType::TapeEcho,8,9,10);
+ std::cout<<"PASS: all "<<lastAdvanced-firstAdvanced+1<<" advanced types preserve sample-identical tails/state through moves\n";
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

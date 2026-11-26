@@ -1,9 +1,10 @@
 #pragma once
+#include "SignalGrid.h"
 #include <array>
 #include <cmath>
 #include <algorithm>
 namespace vc {
-inline constexpr int firstAdvanced=30,lastAdvanced=41,advancedCapacity=24;
+inline constexpr int firstAdvanced=30,lastAdvanced=static_cast<int>(BlockType::PolyphonicPitchShift),advancedCapacity=24;
 inline constexpr bool isAdvanced(int type) noexcept {return type>=firstAdvanced&&type<=lastAdvanced;}
 struct AdvancedControl {const char* id;const char* label;float low,high,initial;bool toggle;};
 struct AdvancedDefinition {const char* name;int count;std::array<AdvancedControl,advancedCapacity> controls;};
@@ -164,6 +165,64 @@ inline constexpr std::array<AdvancedDefinition,lastAdvanced-firstAdvanced+1> adv
   {"spDrip","DRIP",0.f,1.f,.65f,false},
   {"spWidth","WIDTH",0.f,1.5f,1.f,false},
   {"spMix","MIX",0.f,1.f,.28f,false},
+ }}},
+ {"Stereo Plate Reverb",6,{{
+  {"plDecay","DECAY (s)",.35f,12.f,2.4f,false},
+  {"plPreDelay","PRE-DELAY (ms)",0.f,250.f,18.f,false},
+  {"plDamping","DAMPING (Hz)",1000.f,14000.f,5800.f,false},
+  {"plDiffusion","DIFFUSION",0.f,1.f,.75f,false},
+  {"plWidth","WIDTH",0.f,1.5f,1.f,false},
+  {"plMix","MIX",0.f,1.f,.25f,false},
+ }}},
+ {"Shimmer Reverb",9,{{
+  {"shDecay","DECAY (s)",.35f,12.f,3.5f,false},
+  {"shPreDelay","PRE-DELAY (ms)",0.f,250.f,18.f,false},
+  {"shDamping","DAMPING (Hz)",1000.f,14000.f,7200.f,false},
+  {"shDiffusion","DIFFUSION",0.f,1.f,.75f,false},
+  {"shWidth","WIDTH",0.f,1.5f,1.f,false},
+  {"shMix","MIX",0.f,1.f,.35f,false},
+  {"shInterval","INTERVAL (st)",-12.f,12.f,12.f,false},
+  {"shFeedback","PITCHED FEEDBACK",0.f,1.f,.65f,false},
+  {"shTone","PITCHED DAMPING (Hz)",800.f,14000.f,7200.f,false},
+ }}},
+ {"Rotary Speaker",9,{{
+  {"rsSlow","SLOW (Hz)",.2f,2.f,.8f,false},
+  {"rsFast","FAST (Hz)",3.f,12.f,6.2f,false},
+  {"rsRamp","DRUM RAMP (s)",.1f,4.f,1.2f,false},
+  {"rsCrossover","CROSSOVER (Hz)",350.f,1600.f,850.f,false},
+  {"rsDepth","DEPTH",0.f,1.f,.8f,false},
+  {"rsBalance","HORN BALANCE",0.f,1.f,.55f,false},
+  {"rsWidth","STEREO SPREAD",0.f,1.f,.8f,false},
+  {"rsMix","MIX",0.f,1.f,1.f,false},
+  {"rsFastOn","FAST SPEED",0.f,1.f,0.f,true},
+ }}},
+ {"Reverse Delay",9,{{
+  {"rdTime","WINDOW (ms, MAX 2000)",25.f,2000.f,360.f,false},
+  {"rdFeedback","FEEDBACK",0.f,.88f,.28f,false},
+  {"rdSwell","SWELL",0.f,1.f,.65f,false},
+  {"rdCutoff","LOW PASS (Hz)",1000.f,18000.f,6500.f,false},
+  {"rdWidth","WIDTH",0.f,1.5f,1.f,false},
+  {"rdMix","MIX",0.f,1.f,.3f,false},
+  {"rdSync","TEMPO SYNC",0.f,1.f,0.f,true},
+  {"rdBpm","FALLBACK BPM",20.f,300.f,120.f,false},
+  {"rdBeats","WINDOW BEATS",.125f,4.f,1.f,false},
+ }}},
+ {"Tape Echo",11,{{
+  {"teTime","TIME (ms, MAX 2000)",25.f,2000.f,345.f,false},
+  {"teFeedback","FEEDBACK",0.f,.94f,.38f,false},
+  {"teDrive","TAPE DRIVE (dB)",0.f,24.f,7.f,false},
+  {"teTone","TONE (Hz)",800.f,14000.f,4500.f,false},
+  {"teWow","WOW",0.f,1.f,.32f,false},
+  {"teFlutter","FLUTTER",0.f,1.f,.21f,false},
+  {"teSpread","STEREO SPREAD",0.f,1.f,.35f,false},
+  {"teMix","MIX",0.f,1.f,.3f,false},
+  {"teSync","TEMPO SYNC",0.f,1.f,0.f,true},
+  {"teBpm","FALLBACK BPM",20.f,300.f,120.f,false},
+  {"teBeats","DELAY BEATS",.125f,4.f,1.f,false},
+ }}},
+ {"Polyphonic Pitch Shift",2,{{
+  {"ppTranspose","TRANSPOSE (st)",-12.f,12.f,-2.f,false},
+  {"ppMix","MIX",0.f,1.f,1.f,false},
  }}},
 }};
 using AdvancedValues=std::array<float,advancedCapacity>;

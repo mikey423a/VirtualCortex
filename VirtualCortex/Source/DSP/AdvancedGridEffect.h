@@ -11,6 +11,11 @@
 #include "StereoLinkedCompressor.h"
 #include "HarmonicTremolo.h"
 #include "SpringReverb.h"
+#include "PlateReverb.h"
+#include "RotarySpeaker.h"
+#include "ReverseDelay.h"
+#include "TapeEcho.h"
+#include "PolyphonicPitchShift.h"
 #include <memory>
 namespace vc {
 // One independently owned effect per slot. Construction/prepare/destruction are
@@ -26,10 +31,22 @@ public:
    case 39:linkedCompressor=std::make_unique<StereoLinkedCompressor>();break;
    case 40:harmonicTremolo=std::make_unique<HarmonicTremolo>();break;
    case 41:springReverb=std::make_unique<SpringReverb>();break;
+   case 42:plateReverb=std::make_unique<PlateReverb>();break;
+   case 43:plateReverb=std::make_unique<PlateReverb>(true);break;
+   case 44:rotary=std::make_unique<RotarySpeaker>();break;
+   case 45:reverseDelay=std::make_unique<ReverseDelay>();break;
+   case 46:tapeEcho=std::make_unique<TapeEcho>();break;
+   case 47:polyphonicPitch=std::make_unique<PolyphonicPitchShift>();break;
   }
  }
  int kind()const noexcept{return type;}
- void prepare(double rate){fs=rate;mix=0;note=-1;velocity=0;if(delay)delay->prepare(rate);if(reverb)reverb->prepare(rate);if(echo)echo->prepare(rate);if(pitch)pitch->prepare(rate);if(loop)loop->prepare(rate);if(synth)synth->prepare(rate);if(crusher)crusher->prepare(rate);if(bassDrive)bassDrive->prepare(rate);if(width)width->prepare(rate);if(linkedCompressor)linkedCompressor->prepare(rate);if(harmonicTremolo)harmonicTremolo->prepare(rate);if(springReverb)springReverb->prepare(rate);}
+ void prepare(double rate){fs=rate;mix=0;note=-1;velocity=0;if(delay)delay->prepare(rate);if(reverb)reverb->prepare(rate);if(echo)echo->prepare(rate);if(pitch)pitch->prepare(rate);if(loop)loop->prepare(rate);if(synth)synth->prepare(rate);if(crusher)crusher->prepare(rate);if(bassDrive)bassDrive->prepare(rate);if(width)width->prepare(rate);if(linkedCompressor)linkedCompressor->prepare(rate);if(harmonicTremolo)harmonicTremolo->prepare(rate);if(springReverb)springReverb->prepare(rate);
+  if(plateReverb)plateReverb->prepare(rate);
+  if(rotary)rotary->prepare(rate);
+  if(reverseDelay)reverseDelay->prepare(rate);
+  if(tapeEcho)tapeEcho->prepare(rate);
+  if(polyphonicPitch)polyphonicPitch->prepare(rate);
+ }
  void configure(const AdvancedValues& v,float hostTempo=0) noexcept {
   values=v;auto tempo=[&](int i){return hostTempo>0?hostTempo:v[i];};
   switch(type){
@@ -49,6 +66,12 @@ public:
     harmonicTremolo->configure(rateHz,v[1],v[2],v[3],v[4]);break;
    }
    case 41:springReverb->configure(v[0],v[1],v[2],v[3],v[4],v[5]);break;
+   case 42:plateReverb->configure(v[0],v[1],v[2],v[3],v[4],v[5]);break;
+   case 43:plateReverb->configure(v[0],v[1],v[2],v[3],v[4],v[5],v[6],v[7],v[8]);break;
+   case 44:rotary->configure(v[0],v[1],v[2],v[3],v[4],v[5],v[6],v[7],v[8]);break;
+   case 45:reverseDelay->configure(sequenceStepMilliseconds(v[0],tempo(7),v[8],v[6]>.5f),v[1],v[2],v[3],v[4],v[5]);break;
+   case 46:tapeEcho->configure(sequenceStepMilliseconds(v[0],tempo(9),v[10],v[8]>.5f),v[1],v[2],v[3],v[4],v[5],v[6],v[7]);break;
+   case 47:polyphonicPitch->configure(v[0],v[1]);break;
   }
  }
  std::array<float,2> process(float l,float r,bool stereo=true) noexcept {
@@ -62,6 +85,11 @@ public:
   if(linkedCompressor)return linkedCompressor->process(l,r);
   if(harmonicTremolo)return harmonicTremolo->process(l,r,stereo);
   if(springReverb)return springReverb->process(l,r);
+  if(plateReverb)return plateReverb->process(l,r);
+  if(rotary)return rotary->process(l,r,stereo);
+  if(reverseDelay)return reverseDelay->process(l,r);
+  if(tapeEcho)return tapeEcho->process(l,r);
+  if(polyphonicPitch)return polyphonicPitch->process(l,r,stereo);
   return {l,r};
  }
  void command(unsigned bits)noexcept {if(loop)loop->command(bits);}
@@ -76,5 +104,10 @@ private:
  std::unique_ptr<StereoLinkedCompressor> linkedCompressor;
  std::unique_ptr<HarmonicTremolo> harmonicTremolo;
  std::unique_ptr<SpringReverb> springReverb;
+ std::unique_ptr<PlateReverb> plateReverb;
+ std::unique_ptr<RotarySpeaker> rotary;
+ std::unique_ptr<ReverseDelay> reverseDelay;
+ std::unique_ptr<TapeEcho> tapeEcho;
+ std::unique_ptr<PolyphonicPitchShift> polyphonicPitch;
 };
 }

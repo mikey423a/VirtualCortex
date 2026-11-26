@@ -87,6 +87,15 @@ private:
    info+="\nAlternates low- and high-band level with adjustable stereo phase and optional tempo sync.\n";
   if(e->implementationType==static_cast<int>(vc::BlockType::SpringReverb))
    info+="\nSpring-inspired stereo reverb with a bright early drip and an adjustable resonant tail.\n";
+  switch(static_cast<vc::BlockType>(e->implementationType)){
+   case vc::BlockType::StereoPlateReverb:info+="\nDense stereo plate with pre-delay, damping and diffusion.";break;
+   case vc::BlockType::ShimmerReverb:info+="\nA stereo plate with pitch shift in the reverb feedback path.";break;
+   case vc::BlockType::RotarySpeaker:info+="\nSeparate horn and drum motion with selectable slow and fast speeds.";break;
+   case vc::BlockType::ReverseDelay:info+="\nOverlapping reverse repeats with swell and optional tempo sync.";break;
+   case vc::BlockType::TapeEcho:info+="\nTape-inspired repeats with saturation, wow, flutter and optional tempo sync.";break;
+   case vc::BlockType::PolyphonicPitchShift:info+="\nShifts chords up or down an octave. The wet path adds about 32–64 ms of latency, depending on sample rate.";break;
+   default:break;
+  }
   if(e->implementationType==28||e->implementationType==29)info+="\nPlacement: global input processor.\n";
   else if(e->implementationType>=23&&e->implementationType<=27)info+="\nPlacement: global post-chain processor.\n";
   else if(e->implementationType>0)info+="\nAction adds this original processor to the selected grid slot. Enable GRID ENGINE to hear grid processing.\n";

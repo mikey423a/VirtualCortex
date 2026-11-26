@@ -1,0 +1,395 @@
+#include "DSP/PlateReverb.h"
+#include "DSP/PolyphonicPitchShift.h"
+#include "DSP/ReverseDelay.h"
+#include "DSP/RotarySpeaker.h"
+#include "DSP/TapeEcho.h"
+#include <chrono>
+#include <iostream>
+#include <limits>
+#include <stdexcept>
+
+namespace {
+using Frame=std::array<float,2>;
+constexpr double pi=vc::timefx::pi;
+
+void check(bool condition,const char* message) {
+ if(!condition)throw std::runtime_error(message);
+}
+
+float tone(double cycles) {
+ return static_cast<float>(std::sin(2*pi*cycles));
+}
+
+struct Band {
+ void add(float sample,double cycles) {
+  sine+=sample*std::sin(2*pi*cycles);
+  cosine+=sample*std::cos(2*pi*cycles);
+  ++count;
+ }
+ double amplitude() const {return 2.*std::hypot(sine,cosine)/count;}
+ double sine=0.,cosine=0.;
+ int count=0;
+};
+
+void checkPlate(double rate) {
+ vc::PlateReverb shortPlate,longPlate,delayed,darker;
+ shortPlate.prepare(rate);
+ longPlate.prepare(rate);
+ delayed.prepare(rate);
+ darker.prepare(rate);
+ shortPlate.configure(.4f,0.f,6500.f,.7f,1.f,1.f);
+ longPlate.configure(3.6f,0.f,6500.f,.7f,1.f,1.f);
+ delayed.configure(3.6f,20.f,6500.f,.7f,1.f,1.f);
+ darker.configure(3.6f,0.f,1400.f,.7f,1.f,1.f);
+ const int offset=static_cast<int>(rate*.02);
+ std::vector<Frame> history(static_cast<std::size_t>(offset));
+ double shortTail=0.,longTail=0.,side=0.,brightHigh=0.,darkHigh=0.;
+ float previousBright=0.f,previousDark=0.f;
+ for(int i=0;i<static_cast<int>(rate*1.5);++i){
+  const float x=i==0?.7f:0.f;
+  const auto brief=shortPlate.process(x,0.f);
+  const auto late=longPlate.process(x,0.f);
+  const auto later=delayed.process(x,0.f);
+  const auto dark=darker.process(x,0.f);
+  auto& delayedReference=history[static_cast<std::size_t>(i%offset)];
+  check(later==delayedReference,"Plate pre-delay did not shift the entire wet impulse");
+  delayedReference=late;
+  if(i<static_cast<int>(rate*.02))check(late==Frame{},"Full-wet plate leaked dry");
+  if(i>static_cast<int>(rate*.5)){
+   shortTail+=brief[0]*brief[0];
+   longTail+=late[0]*late[0];
+  }
+  side+=(late[0]-late[1])*(late[0]-late[1]);
+  brightHigh+=(late[0]-previousBright)*(late[0]-previousBright);
+  darkHigh+=(dark[0]-previousDark)*(dark[0]-previousDark);
+  previousBright=late[0];
+  previousDark=dark[0];
+ }
+ check(longTail>1.e-7&&longTail>30.*shortTail,"Plate Decay did not extend the tail");
+ check(darkHigh<brightHigh*.6,"Plate Damping did not reduce high-frequency energy");
+ check(side>1.e-4,"Plate wet output is not stereo");
+
+ longPlate.prepare(rate);
+ longPlate.configure(3.6f,0.f,6500.f,.7f,0.f,1.f);
+ for(int i=0;i<static_cast<int>(rate*.1);++i){
+  const auto output=longPlate.process(i==0?.2f:0.f,0.f);
+  check(output[0]==output[1],"Plate width zero did not collapse the wet signal");
+ }
+ longPlate.prepare(rate);
+ longPlate.configure(3.6f,0.f,6500.f,.7f,1.f,0.f);
+ check(longPlate.process(.3f,-.12f)==Frame{.3f,-.12f},"Plate zero mix changed dry signal");
+ std::cout<<"plate "<<rate<<" Hz tail energy "<<shortTail<<" -> "<<longTail
+          <<", bright/dark difference energy "<<brightHigh<<" / "<<darkHigh<<'\n';
+}
+
+void checkShimmer(double rate) {
+ vc::PlateReverb plate,neutral(true),pitched(true);
+ for(auto* effect:{&plate,&neutral,&pitched})effect->prepare(rate);
+ plate.configure(5.f,0.f,8000.f,.6f,1.f,1.f);
+ neutral.configure(5.f,0.f,8000.f,.6f,1.f,1.f,12.f,0.f,12000.f);
+ pitched.configure(5.f,0.f,8000.f,.6f,1.f,1.f,12.f,1.f,12000.f);
+ constexpr double frequency=330.;
+ Band oldOctave,newOctave;
+ for(int i=0;i<static_cast<int>(rate*1.2);++i){
+  const double seconds=i/rate;
+  const float x=seconds<.4?.2f*tone(frequency*seconds):0.f;
+  const auto dryShimmer=neutral.process(x,.4f*x);
+  const auto unpitched=plate.process(x,.4f*x);
+  const auto shifted=pitched.process(x,.4f*x);
+  check(dryShimmer==unpitched,"Zero pitched feedback no longer matches the plate");
+  if(seconds>.18&&seconds<.39){
+   oldOctave.add(unpitched[0],2*frequency*seconds);
+   newOctave.add(shifted[0],2*frequency*seconds);
+  }
+ }
+ check(newOctave.amplitude()>.0005&&newOctave.amplitude()>oldOctave.amplitude()*3.,
+       "Shimmer did not add the selected octave");
+
+ pitched.prepare(rate);
+ pitched.configure(12.f,0.f,14000.f,1.f,1.5f,1.f,-12.f,1.f,14000.f);
+ double early=0.,late=0.;
+ for(int i=0;i<static_cast<int>(rate*15);++i){
+  const double seconds=i/rate;
+  const float x=seconds<.1?.6f*tone(frequency*seconds):0.f;
+  if(i==static_cast<int>(rate*.2))pitched.configure(12.f,200.f,14000.f,1.f,1.5f,1.f,12.f,1.f,14000.f);
+  const auto output=pitched.process(x,-x*.5f);
+  check(std::abs(output[0])<1.5f&&std::abs(output[1])<1.5f,"Maximum Shimmer feedback ran away");
+  if(seconds>.15&&seconds<.65)early+=output[0]*output[0];
+  if(seconds>14.5)late+=output[0]*output[0];
+ }
+ check(early>1.e-3&&late<early*1.e-6,"Maximum Shimmer feedback did not decay");
+ std::cout<<"shimmer "<<rate<<" Hz octave amplitude "<<oldOctave.amplitude()<<" -> "
+          <<newOctave.amplitude()<<", max tail energy "<<early<<" -> "<<late<<'\n';
+}
+
+void checkRotary(double rate) {
+ vc::RotarySpeaker speaker,wide;
+ for(auto* effect:{&speaker,&wide})effect->prepare(rate);
+ speaker.configure(.9f,5.8f,.45f,850.f,1.f,1.f,0.f,1.f,0.f);
+ wide.configure(.9f,5.8f,.45f,850.f,1.f,1.f,1.f,1.f,0.f);
+ Band slow,wrongSlow,fast,wrongFast;
+ float previous=0.f,largestJump=0.f;
+ double stereoDifference=0.;
+ for(int i=0;i<static_cast<int>(rate*9);++i){
+  const double seconds=i/rate;
+  const float input=.22f*tone(553.*seconds);
+  if(i==static_cast<int>(rate*4))
+   speaker.configure(.9f,5.8f,.45f,850.f,1.f,1.f,0.f,1.f,1.f);
+  const auto output=speaker.process(input,input,true);
+  const auto stereoOutput=wide.process(input,input,true);
+  check(output[0]==output[1],"Rotary zero spread decorrelated identical channels");
+  stereoDifference+=(stereoOutput[0]-stereoOutput[1])*(stereoOutput[0]-stereoOutput[1]);
+  if(seconds>1.&&seconds<3.9){
+   slow.add(output[0],(553.+.9)*seconds);
+   wrongSlow.add(output[0],(553.+5.8)*seconds);
+  }
+  if(seconds>6.&&seconds<8.9){
+   fast.add(output[0],(553.+5.8)*seconds);
+   wrongFast.add(output[0],(553.+.9)*seconds);
+  }
+  if(seconds>3.97&&seconds<4.03)largestJump=std::max(largestJump,std::abs(output[0]-previous));
+  previous=output[0];
+ }
+ check(stereoDifference>1.,"Rotary stereo spread made no audible-band difference");
+ check(slow.amplitude()>.015&&slow.amplitude()>3.*wrongSlow.amplitude(),"Rotary slow sidebands missing");
+ check(fast.amplitude()>.015&&fast.amplitude()>3.*wrongFast.amplitude(),"Rotary fast sidebands missing after ramp");
+ check(largestJump<.12f,"Rotary speed switch introduced a discontinuity");
+
+ speaker.prepare(rate);
+ speaker.configure(.9f,5.8f,.45f,850.f,1.f,1.f,1.f,0.f,1.f);
+ check(speaker.process(.18f,-.36f,true)==Frame{.18f,-.36f},"Rotary zero mix changed dry signal");
+ std::cout<<"rotary "<<rate<<" Hz slow/fast sideband amplitude "<<slow.amplitude()<<" / "
+          <<fast.amplitude()<<", switch max step "<<largestJump<<'\n';
+}
+
+void checkReverse(double rate) {
+ vc::ReverseDelay reverse,repeats;
+ reverse.prepare(rate);
+ repeats.prepare(rate);
+ reverse.configure(100.f,0.f,.65f,16000.f,1.f,1.f);
+ repeats.configure(100.f,.66f,.65f,16000.f,1.f,1.f);
+ const int length=2*static_cast<int>(std::lround(rate*.05));
+ const int firstStrike=length/8,secondStrike=3*length/8;
+ const int firstEcho=2*length-secondStrike,secondEcho=2*length-firstStrike;
+ double tail=0.;
+ for(int i=0;i<8*length;++i){
+  const float x=i==firstStrike?.7f:i==secondStrike?-.6f:0.f;
+  const auto y=reverse.process(x,0.f);
+  const auto z=repeats.process(x,0.f);
+  if(i<firstEcho)check(y==Frame{},"Reverse delay was not causal or leaked dry");
+  if(i==firstEcho)check(y[0]<-.02f,"The later strike was not heard first in reverse");
+  if(i==secondEcho)check(y[0]>.03f,"The earlier strike was not heard second in reverse");
+  check(y[1]==0.f&&z[1]==0.f,"Reverse delay leaked across channels at unity width");
+  if(i>3*length)tail+=z[0]*z[0];
+ }
+ check(tail>.001,"Reverse delay feedback did not generate further repeats");
+ double maximumJump=0.;
+ float previous=0.f;
+ for(int i=0;i<8*length;++i){
+  if(i==3*length)repeats.configure(1800.f,.88f,1.f,18000.f,1.5f,1.f);
+  if(i==3*length+int(rate*.005))repeats.configure(25.f,.88f,1.f,18000.f,1.5f,1.f);
+  const auto y=repeats.process(.17f*tone(i*220./rate),.1f*tone(i*329./rate));
+  check(std::abs(y[0])<2.f&&std::abs(y[1])<2.f,"Reverse time automation diverged");
+  if(i>3*length-16&&i<4*length)maximumJump=std::max(maximumJump,static_cast<double>(std::abs(y[0]-previous)));
+  previous=y[0];
+ }
+ check(maximumJump<.16,"Reverse time transition jumped");
+ reverse.prepare(rate);
+ reverse.configure(100.f,.3f,.65f,16000.f,1.f,0.f);
+ check(reverse.process(.18f,-.36f)==Frame{.18f,-.36f},"Reverse delay zero mix changed dry signal");
+ std::cout<<"reverse "<<rate<<" Hz echo order frames "<<firstEcho<<" / "<<secondEcho
+          <<", time transition max step "<<maximumJump<<'\n';
+}
+
+void checkLongestDelayBuffers(double rate) {
+ vc::ReverseDelay reverse;
+ vc::TapeEcho tape;
+ reverse.prepare(rate);
+ tape.prepare(rate);
+ reverse.configure(2000.f,.88f,1.f,18000.f,1.5f,1.f);
+ tape.configure(2000.f,.94f,24.f,14000.f,1.f,1.f,1.f,1.f);
+ double reverseEnergy=0.,tapeEnergy=0.;
+ for(int i=0;i<static_cast<int>(rate*6.1);++i){
+  const double seconds=i/rate;
+  const float x=seconds<2.?.2f*tone(220.*seconds):0.f;
+  const auto backwards=reverse.process(x,-x);
+  const auto echoed=tape.process(x,-x);
+  for(float y:backwards)check(std::abs(y)<2.f,"Reverse delay at maximum time exceeded bounds");
+  for(float y:echoed)check(std::abs(y)<2.f,"Tape echo at maximum time exceeded bounds");
+  if(seconds>2.){
+   reverseEnergy+=backwards[0]*backwards[0];
+   tapeEnergy+=echoed[0]*echoed[0];
+  }
+ }
+ check(reverseEnergy>1.&&tapeEnergy>1.,"A delay lost wet audio at maximum time");
+}
+
+void checkTape(double rate) {
+ vc::TapeEcho clean,driven,moving;
+ for(auto* effect:{&clean,&driven,&moving})effect->prepare(rate);
+ clean.configure(100.f,.72f,0.f,4200.f,0.f,0.f,0.f,1.f);
+ driven.configure(100.f,.72f,24.f,4200.f,0.f,0.f,0.f,1.f);
+ moving.configure(100.f,.72f,0.f,4200.f,1.f,1.f,1.f,1.f);
+ const int delay=static_cast<int>(rate*.1);
+ float first=0.f,second=0.f,drivenFirst=0.f;
+ double firstRoughness=0.,secondRoughness=0.,stereoDifference=0.;
+ for(int i=0;i<4*delay;++i){
+  const float x=i==0?.8f:0.f;
+  const auto y=clean.process(x,0.f);
+  const auto z=driven.process(x,0.f);
+  const auto w=moving.process(x,x);
+  if(i<delay)check(y==Frame{},"Tape echo leaked dry before first repeat");
+  if(i==delay){first=y[0];drivenFirst=z[0];}
+  if(i==2*delay)second=y[0];
+  if(i>=delay&&i<delay+64)firstRoughness+=y[0]*y[0];
+  if(i>=2*delay&&i<2*delay+64)secondRoughness+=y[0]*y[0];
+  stereoDifference+=(w[0]-w[1])*(w[0]-w[1]);
+  check(y[1]==0.f&&z[1]==0.f,"Tape tracks unexpectedly share feedback");
+ }
+ check(first>.1f&&second>0.f&&second<.75f*first,"Tape echo feedback repeat too weak or too strong");
+ check(drivenFirst<first*.5f,"Tape Drive did not round the transient");
+ check(secondRoughness<firstRoughness*.5,"Tape feedback did not darken/attenuate the second repeat");
+ check(stereoDifference>.01,"Tape spread and modulation produced identical tracks");
+
+ for(int i=0;i<6*delay;++i){
+  if(i==delay)moving.configure(2000.f,.94f,12.f,14000.f,1.f,1.f,1.f,1.f);
+  if(i==2*delay)moving.configure(25.f,.94f,12.f,14000.f,1.f,1.f,1.f,1.f);
+  const auto x=moving.process(.25f*tone(i*220./rate),0.f);
+  check(std::abs(x[0])<2.f&&std::abs(x[1])<2.f,"Tape speed automation diverged");
+ }
+ moving.prepare(rate);
+ moving.configure(1900.f,.94f,24.f,14000.f,1.f,1.f,1.f,1.f);
+ for(int i=0;i<delay;++i)
+  check(moving.process(0.f,0.f)==Frame{},"Tape prepare left samples behind");
+ moving.configure(2000.f,.94f,24.f,14000.f,1.f,1.f,1.f,0.f);
+ for(int i=0;i<6*delay;++i)moving.process(0.f,0.f);
+ check(moving.process(.18f,-.36f)==Frame{.18f,-.36f},"Tape echo zero mix changed dry signal");
+ std::cout<<"tape "<<rate<<" Hz first/repeated/driven transient "
+          <<first<<" / "<<second<<" / "<<drivenFirst<<'\n';
+}
+
+void checkPitch(double rate,float semitones,bool lowChord=false) {
+ vc::PolyphonicPitchShift shifted;
+ shifted.prepare(rate);
+ shifted.configure(semitones,1.f);
+ const std::array<double,3> notes=lowChord
+     ?std::array<double,3>{61.735412657,92.498605677,123.470825314}
+     :std::array<double,3>{220.,329.6275569,493.8833013};
+ std::array<Band,3> pitched{},dry{};
+ const double ratio=std::exp2(semitones/12.);
+ const auto latency=shifted.wetLatencySamples();
+ check(latency/rate>=.03&&latency/rate<=.065,"Unexpected pitch processing window");
+ float rightPeak=0.f;
+ double total=0.;
+ for(int i=0;i<static_cast<int>(rate*1.4);++i){
+  const double seconds=i/rate;
+  float x=0.f;
+  for(double frequency:notes)x+=.1f*tone(frequency*seconds);
+  const auto y=shifted.process(x,0.f);
+  check(std::abs(y[0])<1.f&&std::abs(y[1])<1.f,"Pitch shifter was unstable");
+  rightPeak=std::max(rightPeak,std::abs(y[1]));
+  if(seconds>.3){
+   total+=y[0]*y[0];
+   for(std::size_t j=0;j<notes.size();++j){
+    pitched[j].add(y[0],notes[j]*ratio*seconds);
+    dry[j].add(y[0],notes[j]*seconds);
+   }
+  }
+ }
+ check(rightPeak==0.f,"Pitch shifter leaked into the quiet channel");
+ check(total>10.,"Pitch shifter wet output too weak");
+ for(std::size_t j=0;j<notes.size();++j){
+  check(pitched[j].amplitude()>.055,"Pitch shifter lost a chord voice");
+  // A transposed voice can land on a note from the original chord.
+  const bool overlaps=std::any_of(notes.begin(),notes.end(),[&](double other){
+   return std::abs(other*ratio-notes[j])<1.;
+  });
+  if(!overlaps)check(dry[j].amplitude()<.025,"Pitch shift has excessive dry-frequency content");
+ }
+ shifted.prepare(rate);
+ shifted.configure(0.f,1.f);
+ check(shifted.process(.2f,-.3f)==Frame{.2f,-.3f},"Zero-semitone pitch shift changed dry signal");
+ shifted.prepare(rate);
+ shifted.configure(-12.f,0.f);
+ check(shifted.process(.2f,-.3f)==Frame{.2f,-.3f},"Zero-mix pitch shift changed dry signal");
+ std::cout<<"pitch "<<rate<<" Hz "<<semitones<<" st nominal "<<1000.*latency/rate
+          <<" ms wet delay, "<<(lowChord?"low ":"")<<"chord amplitudes "<<pitched[0].amplitude()<<" / "<<pitched[1].amplitude()
+          <<" / "<<pitched[2].amplitude()<<'\n';
+}
+
+void checkPitchNyquist() {
+ constexpr double rate=48000.;
+ vc::PolyphonicPitchShift shift;
+ shift.prepare(rate);
+ shift.configure(12.f,1.f);
+ Band expected,folded;
+ for(int i=0;i<48000;++i){
+  const double seconds=i/rate;
+  const float x=.12f*tone(440.*seconds)+.12f*tone(17000.*seconds);
+  const auto output=shift.process(x,0.f);
+  if(i>12000){
+   expected.add(output[0],880.*seconds);
+   folded.add(output[0],14000.*seconds);
+  }
+ }
+ check(expected.amplitude()>.09&&folded.amplitude()<.001,"Pitch conversion folded an above-Nyquist voice");
+ std::cout<<"pitch octave-up low voice "<<expected.amplitude()
+          <<", at 14 kHz fold frequency "<<folded.amplitude()<<'\n';
+}
+
+void checkPitchTransitions() {
+ constexpr double rate=48000.;
+ vc::PolyphonicPitchShift a;
+ a.prepare(rate);
+ a.configure(-12.f,1.f);
+ double maximumBlockMs=0.,maximumStep=0.,right=0.;
+ const auto begin=std::chrono::steady_clock::now();
+ float previous=0.f;
+ for(int block=0;block<750;++block){
+  if(block==128)a.configure(7.f,1.f);
+  if(block==512)a.configure(-5.f,.6f);
+  const auto start=std::chrono::steady_clock::now();
+  for(int sample=0;sample<128;++sample){
+   const double seconds=(128*block+sample)/rate;
+   const auto output=a.process(.11f*tone(440.*seconds),.15f*tone(392.*seconds));
+   check(std::abs(output[0])<.5f&&std::abs(output[1])<.5f,"Pitch automation diverged");
+   maximumStep=std::max(maximumStep,static_cast<double>(std::abs(output[0]-previous)));
+   right+=output[1]*output[1];
+   previous=output[0];
+  }
+  const auto duration=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
+  maximumBlockMs=std::max(maximumBlockMs,duration);
+ }
+ const auto elapsed=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count();
+ check(right>100.&&maximumStep<.3,"Pitch automation broke channel output or produced a large step");
+ a.prepare(rate);
+ for(int i=0;i<3000;++i)check(a.process(0.f,0.f)==Frame{},"Pitch restart left spectral history");
+ std::cout<<"pitch stereo automation 2 s render "<<elapsed<<" ms total, max 128-frame block "
+          <<maximumBlockMs<<" ms, max sample step "<<maximumStep<<'\n';
+}
+}
+
+int main() {
+ try{
+  for(double rate:{44100.,48000.,96000.}){
+   checkPlate(rate);
+   checkShimmer(rate);
+   checkRotary(rate);
+   checkReverse(rate);
+   checkTape(rate);
+   checkPitch(rate,-5.f);
+  }
+  checkLongestDelayBuffers(8000.);
+  checkLongestDelayBuffers(192000.);
+  checkPitch(48000.,12.f);
+  checkPitch(48000.,-12.f);
+  checkPitch(48000.,-2.f,true);
+  checkPitch(48000.,-5.f,true);
+  checkPitchNyquist();
+  checkPitchTransitions();
+  std::cout<<"PASS: all six new processors\n";
+ }catch(const std::exception& error){
+  std::cerr<<error.what()<<'\n';
+  return 1;
+ }
+}
