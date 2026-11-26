@@ -1,7 +1,10 @@
+#include "AdvancedEditorPages.h"
 #include "DSP/PortableAudioEngine.h"
 #include <iostream>
 #include <stdexcept>
 #include <limits>
+#include <initializer_list>
+#include <string_view>
 using namespace vc;
 static void check(bool value,const char* why){if(!value)throw std::runtime_error(why);}
 
@@ -429,7 +432,41 @@ static void checkNewDelayTempo(double rate,BlockType block,int sync,int tempo,in
  }
 }
 
+static void checkAdvancedEditorPages(){
+ for(int type=firstAdvanced;type<=lastAdvanced;++type){
+  std::array<bool,advancedCapacity> seen{};
+  const int count=advancedDefinitions[type-firstAdvanced].count;
+  const int pages=advancedEditorPageCount(type);
+  for(int page=0;page<pages;++page){
+   const auto layout=advancedEditorPage(type,page);
+   check(layout.count>0&&layout.count<=advancedPageCapacity,"Invalid advanced layout page size");
+   for(int cell=0;cell<layout.count;++cell){
+    const int index=layout.indices[cell];
+    check(index>=0&&index<count&&!seen[index],"Invalid or duplicated advanced page control");
+    seen[index]=true;
+    if(!hasNamedAdvancedPages(type))
+     check(index==page*advancedPageCapacity+cell,"Existing advanced control order changed");
+   }
+  }
+  for(int index=0;index<count;++index)check(seen[index],"Advanced control was hidden by pagination");
+  check(advancedEditorPage(type,-1).count==0&&advancedEditorPage(type,pages).count==0,"Invalid page had controls");
+ }
+ const auto assertPage=[](BlockType type,int page,const char* name,std::initializer_list<const char*> ids){
+  const auto layout=advancedEditorPage(static_cast<int>(type),page);
+  check(std::string_view(layout.name?layout.name:"")==name&&layout.count==int(ids.size()),"Effect page name/count changed");
+  const auto& def=advancedDefinitions[static_cast<int>(type)-firstAdvanced];
+  int i=0;
+  for(const auto* id:ids)
+   check(std::string_view(def.controls[layout.indices[i++]].id)==id,"Effect controls on wrong page");
+ };
+ assertPage(BlockType::ReverseDelay,1,"TEMPO",{"rdSync","rdBpm","rdBeats"});
+ assertPage(BlockType::TapeEcho,1,"TEMPO",{"teSync","teBpm","teBeats"});
+ assertPage(BlockType::ShimmerReverb,1,"PITCH",{"shInterval","shFeedback","shTone"});
+ assertPage(BlockType::RotarySpeaker,0,"SPEED",{"rsFastOn","rsSlow","rsFast","rsRamp"});
+}
+
 int main(){try{
+ checkAdvancedEditorPages();
  for(int type=firstAdvanced;type<=lastAdvanced;++type){
   PortableAudioEngine moved,reference;moved.prepare(8000);reference.prepare(8000);
   SignalGrid g;g.set(0,0,{(BlockType)type,true});std::array<bool,4> enabled{true,false,false,false};

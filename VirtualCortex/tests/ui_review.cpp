@@ -321,60 +321,86 @@ int main(int argc,char** argv){
     dynamic_cast<juce::Button*>(editor->findChildWithID("device-0"))->onClick();
     require((int)processor->getEditableGrid().get(2,7)->type==type,"Advanced insertion failed");
     const auto& def=vc::advancedDefinitions[type-30];
-    for(int i=0;i<def.count;++i){
-     if(i&&i%8==0)dynamic_cast<juce::Button*>(panel->findChildWithID("advanced-next"))->onClick();
-     auto* control=panel->findChildWithID("advanced-"+juce::String(def.controls[i].id));
-     // Both slider and toggle carry the ID; select the visible component.
-     for(auto* child:panel->getChildren())if(child->getComponentID()=="advanced-"+juce::String(def.controls[i].id)&&child->isVisible())control=child;
-     require(control&&control->isVisible(),"Advanced full control missing");
-     const float value=def.controls[i].toggle?1.f:def.controls[i].low+.37f*(def.controls[i].high-def.controls[i].low);
-     if(auto* slider=dynamic_cast<juce::Slider*>(control))slider->setValue(value,juce::sendNotificationSync);
-     if(auto* button=dynamic_cast<juce::ToggleButton*>(control)){button->setToggleState(true,juce::dontSendNotification);button->onClick();}
-     require(std::abs(processor->getAdvancedValues(2,7)[i]-value)<.01f,"Advanced slot control unbound");
-     if(i%8==0)capture("advanced-"+juce::String(type)+"-page-"+juce::String(i/8+1)+"-2560x1440.png",2560,1440);
-     if(i==0&&type==static_cast<int>(vc::BlockType::StereoWidth))capture("stereo-width-822x600.png",822,600);
-     if(i==0&&type==static_cast<int>(vc::BlockType::StereoLinkedCompressor))capture("stereo-linked-compressor-822x600.png",822,600);
-     if(i==0&&type==static_cast<int>(vc::BlockType::HarmonicTremolo))capture("harmonic-tremolo-822x600.png",822,600);
-     if(i==0&&type==static_cast<int>(vc::BlockType::SpringReverb))capture("spring-reverb-822x600.png",822,600);
-     if(i==0&&type>=static_cast<int>(vc::BlockType::StereoPlateReverb))
-      capture("advanced-"+juce::String(type)+"-822x600.png",822,600);
-     if(type==static_cast<int>(vc::BlockType::PolyphonicPitchShift)&&i==2){
-      require(panel->getLocalBounds().contains(control->getBounds()),"Shorter Delay is clipped");
-      capture("pitch-shorter-delay-2560x1440.png",2560,1440);
-      capture("pitch-shorter-delay-822x600.png",822,600);
-      juce::MemoryBlock saved;
-      processor->getStateInformation(saved);
-      auto legacy=juce::AudioProcessor::getXmlFromBinary(saved.getData(),(int)saved.getSize());
-      require(legacy!=nullptr,"Pitch preset XML invalid");
-      const juce::String property{"slot_2_7_advanced_ppShortDelay"};
-      require(legacy->hasAttribute(property),"Shorter Delay missing from preset");
-      legacy->removeAttribute(property);
-      juce::MemoryBlock oldPreset;
-      juce::AudioProcessor::copyXmlToBinary(*legacy,oldPreset);
-      processor->setStateInformation(oldPreset.getData(),(int)oldPreset.getSize());
-      require(processor->getAdvancedValues(2,7)[i]==0.f,"Earlier pitch preset enabled Shorter Delay");
-      processor->setStateInformation(saved.getData(),(int)saved.getSize());
-      require(processor->getAdvancedValues(2,7)[i]==1.f,"Pitch preset lost Shorter Delay");
+    auto* previous=dynamic_cast<juce::TextButton*>(panel->findChildWithID("advanced-previous"));
+    auto* next=dynamic_cast<juce::TextButton*>(panel->findChildWithID("advanced-next"));
+    require(previous&&next,"Advanced page controls missing");
+    const auto pageCount=vc::advancedEditorPageCount(type);
+    require(next->isVisible()==(pageCount>1),"Page navigation visibility incorrect");
+    for(int page=0;page<pageCount;++page){
+     if(page>0){
+      require(next->isEnabled(),"Cannot navigate to the next effects page");
+      next->onClick();
      }
-     if(type==31&&i==19){
-      capture("grid-reverb-tail-detail-2560x1440.png",2560,1440);
-      capture("grid-reverb-tail-detail-822x600.png",822,600);
-      require(processor->getAdvancedValues(1,7)[i]==0.f,"Grid Tail Detail leaked to a different slot");
-      require(processor->parameters.getRawParameterValue("srDetailRead")->load()<.5f,"Grid Tail Detail leaked to post-chain reverb");
-      juce::MemoryBlock saved;
-      processor->getStateInformation(saved);
-      auto legacy=juce::AudioProcessor::getXmlFromBinary(saved.getData(),(int)saved.getSize());
-      require(legacy!=nullptr,"Grid reverb preset XML invalid");
-      const juce::String property{"slot_2_7_advanced_srDetailRead"};
-      require(legacy->hasAttribute(property),"Grid Tail Detail missing from preset");
-      legacy->removeAttribute(property);
-      juce::MemoryBlock oldPreset;
-      juce::AudioProcessor::copyXmlToBinary(*legacy,oldPreset);
-      processor->setStateInformation(oldPreset.getData(),(int)oldPreset.getSize());
-      require(processor->getAdvancedValues(2,7)[i]==0.f,"Old grid reverb preset enabled Tail Detail");
-      processor->setStateInformation(saved.getData(),(int)saved.getSize());
-      require(processor->getAdvancedValues(2,7)[i]==1.f,"Grid reverb preset lost Tail Detail");
+     const auto layout=vc::advancedEditorPage(type,page);
+     if(layout.name){
+      require(previous->getButtonText()==vc::advancedEditorPage(type,0).name&&
+              next->getButtonText()==vc::advancedEditorPage(type,1).name,"Named effect pages mislabeled");
      }
+     for(int cell=0;cell<layout.count;++cell){
+      const int i=layout.indices[cell];
+      auto* control=panel->findChildWithID("advanced-"+juce::String(def.controls[i].id));
+      // Both slider and toggle carry the ID; select the visible component.
+      for(auto* child:panel->getChildren())if(child->getComponentID()=="advanced-"+juce::String(def.controls[i].id)&&child->isVisible())control=child;
+      require(control&&control->isVisible(),"Advanced full control missing");
+      require(panel->getLocalBounds().contains(control->getBounds()),"Advanced control outside its page");
+      const float value=def.controls[i].toggle?1.f:def.controls[i].low+.37f*(def.controls[i].high-def.controls[i].low);
+      if(auto* slider=dynamic_cast<juce::Slider*>(control))slider->setValue(value,juce::sendNotificationSync);
+      if(auto* button=dynamic_cast<juce::ToggleButton*>(control)){button->setToggleState(true,juce::dontSendNotification);button->onClick();}
+      require(std::abs(processor->getAdvancedValues(2,7)[i]-value)<.01f,"Advanced slot control unbound");
+      if(cell==0)capture("advanced-"+juce::String(type)+"-page-"+juce::String(page+1)+"-2560x1440.png",2560,1440);
+      if(i==0&&type==static_cast<int>(vc::BlockType::StereoWidth))capture("stereo-width-822x600.png",822,600);
+      if(i==0&&type==static_cast<int>(vc::BlockType::StereoLinkedCompressor))capture("stereo-linked-compressor-822x600.png",822,600);
+      if(i==0&&type==static_cast<int>(vc::BlockType::HarmonicTremolo))capture("harmonic-tremolo-822x600.png",822,600);
+      if(i==0&&type==static_cast<int>(vc::BlockType::SpringReverb))capture("spring-reverb-822x600.png",822,600);
+      if(page==0&&cell==0&&type>=static_cast<int>(vc::BlockType::StereoPlateReverb))
+       capture("advanced-"+juce::String(type)+"-822x600.png",822,600);
+      if(page==1&&cell==0&&layout.name)
+       capture("advanced-"+juce::String(type)+"-page-2-822x600.png",822,600);
+      if(type==static_cast<int>(vc::BlockType::PolyphonicPitchShift)&&i==2){
+       require(panel->getLocalBounds().contains(control->getBounds()),"Shorter Delay is clipped");
+       capture("pitch-shorter-delay-2560x1440.png",2560,1440);
+       capture("pitch-shorter-delay-822x600.png",822,600);
+       juce::MemoryBlock saved;
+       processor->getStateInformation(saved);
+       auto legacy=juce::AudioProcessor::getXmlFromBinary(saved.getData(),(int)saved.getSize());
+       require(legacy!=nullptr,"Pitch preset XML invalid");
+       const juce::String property{"slot_2_7_advanced_ppShortDelay"};
+       require(legacy->hasAttribute(property),"Shorter Delay missing from preset");
+       legacy->removeAttribute(property);
+       juce::MemoryBlock oldPreset;
+       juce::AudioProcessor::copyXmlToBinary(*legacy,oldPreset);
+       processor->setStateInformation(oldPreset.getData(),(int)oldPreset.getSize());
+       require(processor->getAdvancedValues(2,7)[i]==0.f,"Earlier pitch preset enabled Shorter Delay");
+       processor->setStateInformation(saved.getData(),(int)saved.getSize());
+       require(processor->getAdvancedValues(2,7)[i]==1.f,"Pitch preset lost Shorter Delay");
+      }
+      if(type==31&&i==19){
+       capture("grid-reverb-tail-detail-2560x1440.png",2560,1440);
+       capture("grid-reverb-tail-detail-822x600.png",822,600);
+       require(processor->getAdvancedValues(1,7)[i]==0.f,"Grid Tail Detail leaked to a different slot");
+       require(processor->parameters.getRawParameterValue("srDetailRead")->load()<.5f,"Grid Tail Detail leaked to post-chain reverb");
+       juce::MemoryBlock saved;
+       processor->getStateInformation(saved);
+       auto legacy=juce::AudioProcessor::getXmlFromBinary(saved.getData(),(int)saved.getSize());
+       require(legacy!=nullptr,"Grid reverb preset XML invalid");
+       const juce::String property{"slot_2_7_advanced_srDetailRead"};
+       require(legacy->hasAttribute(property),"Grid Tail Detail missing from preset");
+       legacy->removeAttribute(property);
+       juce::MemoryBlock oldPreset;
+       juce::AudioProcessor::copyXmlToBinary(*legacy,oldPreset);
+       processor->setStateInformation(oldPreset.getData(),(int)oldPreset.getSize());
+       require(processor->getAdvancedValues(2,7)[i]==0.f,"Old grid reverb preset enabled Tail Detail");
+       processor->setStateInformation(saved.getData(),(int)saved.getSize());
+       require(processor->getAdvancedValues(2,7)[i]==1.f,"Grid reverb preset lost Tail Detail");
+      }
+     }
+    }
+    if(vc::hasNamedAdvancedPages(type)){
+     require(!next->isEnabled()&&previous->isEnabled(),"Named pages did not stop at the last page");
+     const auto values=processor->getAdvancedValues(2,7);
+     previous->onClick();
+     require(!previous->isEnabled()&&next->isEnabled(),"Named page could not return to the first page");
+     require(processor->getAdvancedValues(2,7)==values,"Paging changed processor controls");
     }
    }
   }
