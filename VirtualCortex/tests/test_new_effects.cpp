@@ -420,6 +420,60 @@ void checkTapeSmoothDrive(double rate) {
   check(smoothed.process(0.f,0.f)==Frame{},"Smooth Drive restart retained the tape history");
 }
 
+template<class Effect,class Configure>
+void checkDelayDucking(double rate,const char* name,Configure configure) {
+ Effect original,quick,slow;
+ for(auto* delay:{&original,&quick,&slow}){
+  delay->prepare(rate);
+  configure(*delay,1.f);
+ }
+ quick.setDucking(1.f,25.f);
+ slow.setDucking(1.f,850.f);
+ double body=0.,attenuated=0.,recovery=0.,quickRecovery=0.,slowRecovery=0.,tail=0.;
+ int linkedFrames=0;
+ for(int i=0;i<static_cast<int>(rate*1.7);++i){
+  const double t=i/rate;
+  const float left=t<.64?.41f*tone(473.*t):0.f;
+  const float right=t<.8?.62f*tone(361.*t):0.f;
+  if(i==static_cast<int>(rate*1.02))slow.setDucking(0.f,850.f);
+  const auto dryRun=original.process(left,right);
+  const auto a=quick.process(left,right),b=slow.process(left,right);
+  if(t>.65&&t<.75){
+   body+=dryRun[0]*dryRun[0]+dryRun[1]*dryRun[1];
+   attenuated+=b[0]*b[0]+b[1]*b[1];
+   if(std::abs(dryRun[0])>.005f&&std::abs(dryRun[1])>.005f){
+    check(std::abs(b[0]/dryRun[0]-b[1]/dryRun[1])<.0001f,
+          "Delay wet gain differs between channels with right-only input");
+    ++linkedFrames;
+   }
+  }
+  if(t>.92&&t<.99){
+   recovery+=dryRun[0]*dryRun[0];
+   quickRecovery+=a[0]*a[0];
+   slowRecovery+=b[0]*b[0];
+  }
+  if(t>1.45){
+   check(b==dryRun,"Turning ducking off revealed altered feedback memory");
+   tail+=dryRun[0]*dryRun[0];
+  }
+ }
+ check(linkedFrames>20&&body>.1&&attenuated<body*.12,"Delay did not duck both outputs under playing");
+ check(recovery>1.e-4&&quickRecovery>recovery*.65&&slowRecovery<recovery*.2,
+       "Ducking release did not keep the slower wet recovery");
+ check(tail>1.e-7,"Feedback comparison never exercised the tail");
+ std::cout<<name<<" duck "<<rate<<" Hz active "<<10.*std::log10(attenuated/body)
+          <<" dB, recovery fast/slow "<<10.*std::log10(quickRecovery/recovery)<<" / "
+          <<10.*std::log10(slowRecovery/recovery)<<" dB\n";
+
+ slow.prepare(rate);
+ slow.setDucking(1.f,850.f);
+ configure(slow,0.f);
+ for(int i=0;i<static_cast<int>(rate*.45);++i){
+  const float x=.18f*tone(330.*i/rate);
+  check(slow.process(x,-.4f*x)==Frame{x,-.4f*x},"Ducking changed zero-mix dry signals");
+ }
+}
+
 void checkPitch(double rate,float semitones,bool lowChord=false,bool shortDelay=false) {
  vc::PolyphonicPitchShift shifted(shortDelay);
  shifted.prepare(rate);
@@ -629,6 +683,12 @@ int main() {
    checkReverse(rate);
    checkTape(rate);
    checkTapeSmoothDrive(rate);
+   checkDelayDucking<vc::ReverseDelay>(rate,"reverse",[](auto& delay,float mix){
+    delay.configure(85.f,.84f,.65f,9000.f,1.f,mix);
+   });
+   checkDelayDucking<vc::TapeEcho>(rate,"tape",[](auto& delay,float mix){
+    delay.configure(55.f,.91f,6.f,9000.f,0.f,0.f,0.f,mix);
+   });
    checkPitch(rate,-5.f);
    checkPitch(rate,-5.f,true,true);
    checkPitchLatency(rate);

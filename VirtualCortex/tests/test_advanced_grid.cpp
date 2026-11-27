@@ -488,6 +488,31 @@ static void checkTapeDriveBinding(){
  check(difference>.05,"Tape Smooth Drive binding test never reached saturation");
 }
 
+static void checkDelayDuckingBinding(){
+ for(const auto block:{BlockType::ReverseDelay,BlockType::TapeEcho}){
+  const bool tape=block==BlockType::TapeEcho;
+  const int type=static_cast<int>(block),amount=tape?12:9;
+  auto values=advancedDefaults(type);
+  check(values[amount]==0.f&&values[amount+1]==250.f,"Delay ducking changed the preset defaults");
+  AdvancedGridEffect ducked(type),original(type);
+  ducked.prepare(48000.);
+  original.prepare(48000.);
+  values[0]=70.f;
+  values[tape?7:5]=1.f;
+  original.configure(values);
+  values[amount]=1.f;
+  values[amount+1]=150.f;
+  ducked.configure(values);
+  double before=0.,after=0.;
+  for(int i=0;i<40000;++i){
+   const float left=.2f*std::sin(i*.06f),right=.5f*std::cos(i*.1f);
+   const auto a=original.process(left,right),b=ducked.process(left,right);
+   if(i>14000){before+=a[0]*a[0];after+=b[0]*b[0];}
+  }
+  check(before>.01&&after<before*.35,"Grid ducking parameter was not bound to wet gain");
+ }
+}
+
 static void checkAdvancedEditorPages(){
  for(int type=firstAdvanced;type<=lastAdvanced;++type){
   std::array<bool,advancedCapacity> seen{};
@@ -515,10 +540,12 @@ static void checkAdvancedEditorPages(){
   for(const auto* id:ids)
    check(std::string_view(def.controls[layout.indices[i++]].id)==id,"Effect controls on wrong page");
  };
- assertPage(BlockType::ReverseDelay,1,"TEMPO",{"rdSync","rdBpm","rdBeats"});
+ assertPage(BlockType::ReverseDelay,1,"TEMPO / DUCK",
+            {"rdTime","rdSync","rdBpm","rdBeats","rdDucking","rdDuckRelease"});
  assertPage(BlockType::TapeEcho,0,"SOUND",{"teFeedback","teDrive","teSmoothDrive","teTone","teWow",
                                         "teFlutter","teSpread","teMix"});
- assertPage(BlockType::TapeEcho,1,"TEMPO",{"teTime","teSync","teBpm","teBeats"});
+ assertPage(BlockType::TapeEcho,1,"TEMPO / DUCK",
+            {"teTime","teSync","teBpm","teBeats","teDucking","teDuckRelease"});
  assertPage(BlockType::ShimmerReverb,0,"REVERB",
             {"shDecay","shPreDelay","shDamping","shDiffusion","shWidth","shMix","shPreCrossfade"});
  assertPage(BlockType::ShimmerReverb,1,"PITCH",{"shInterval","shFeedback","shTone"});
@@ -528,6 +555,7 @@ static void checkAdvancedEditorPages(){
 int main(){try{
  checkAdvancedEditorPages();
  checkTapeDriveBinding();
+ checkDelayDuckingBinding();
  for(int type=firstAdvanced;type<=lastAdvanced;++type){
   PortableAudioEngine moved,reference;moved.prepare(8000);reference.prepare(8000);
   SignalGrid g;g.set(0,0,{(BlockType)type,true});std::array<bool,4> enabled{true,false,false,false};

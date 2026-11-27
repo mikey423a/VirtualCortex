@@ -357,9 +357,12 @@ int main(int argc,char** argv){
       if(page==1&&cell==0&&layout.name)
        capture("advanced-"+juce::String(type)+"-page-2-822x600.png",822,600);
       const bool tapeDrive=type==static_cast<int>(vc::BlockType::TapeEcho)&&i==11;
-      if(tapeDrive||(type==static_cast<int>(vc::BlockType::StereoPlateReverb)&&i==6)||
+      const bool delayDucking=(type==static_cast<int>(vc::BlockType::ReverseDelay)&&i==9)||
+                              (type==static_cast<int>(vc::BlockType::TapeEcho)&&i==12);
+      if(delayDucking||tapeDrive||(type==static_cast<int>(vc::BlockType::StereoPlateReverb)&&i==6)||
          (type==static_cast<int>(vc::BlockType::ShimmerReverb)&&i==9)){
-       const auto file="advanced-"+juce::String(type)+(tapeDrive?"-smooth-drive":"-pre-delay-crossfade");
+       const auto suffix=delayDucking?"-ducking":tapeDrive?"-smooth-drive":"-pre-delay-crossfade";
+       const auto file="advanced-"+juce::String(type)+suffix;
        capture(file+"-2560x1440.png",2560,1440);
        capture(file+"-822x600.png",822,600);
        juce::MemoryBlock saved;
@@ -367,14 +370,14 @@ int main(int argc,char** argv){
        auto legacy=juce::AudioProcessor::getXmlFromBinary(saved.getData(),(int)saved.getSize());
        require(legacy!=nullptr,"Effect preset XML invalid");
        const auto property="slot_2_7_advanced_"+juce::String(def.controls[i].id);
-       require(legacy->hasAttribute(property),"Quality switch missing from preset");
+       require(legacy->hasAttribute(property),"Effect control missing from preset");
        legacy->removeAttribute(property);
        juce::MemoryBlock oldPreset;
        juce::AudioProcessor::copyXmlToBinary(*legacy,oldPreset);
        processor->setStateInformation(oldPreset.getData(),(int)oldPreset.getSize());
-       require(processor->getAdvancedValues(2,7)[i]==0.f,"Earlier preset enabled quality switch");
+       require(processor->getAdvancedValues(2,7)[i]==0.f,"Earlier preset changed default effect control");
        processor->setStateInformation(saved.getData(),(int)saved.getSize());
-       require(processor->getAdvancedValues(2,7)[i]==1.f,"Preset lost quality switch");
+       require(std::abs(processor->getAdvancedValues(2,7)[i]-value)<.01f,"Preset lost effect control");
       }
       if(type==static_cast<int>(vc::BlockType::PolyphonicPitchShift)&&i==2){
        require(panel->getLocalBounds().contains(control->getBounds()),"Shorter Delay is clipped");

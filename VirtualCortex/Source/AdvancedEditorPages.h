@@ -38,10 +38,11 @@ constexpr AdvancedEditorPage advancedEditorPage(int type,int page) noexcept {
   case BlockType::ShimmerReverb:
    return page==0?AdvancedEditorPage{"REVERB",7,{0,1,2,3,4,5,9}}:controlRange("PITCH",6,3);
   case BlockType::RotarySpeaker:return page==0?AdvancedEditorPage{"SPEED",4,{8,0,1,2}}:controlRange("SOUND",3,5);
-  case BlockType::ReverseDelay:return page==0?controlRange("SOUND",0,6):controlRange("TEMPO",6,3);
+  case BlockType::ReverseDelay:
+   return page==0?controlRange("SOUND",1,5):AdvancedEditorPage{"TEMPO / DUCK",6,{0,6,7,8,9,10}};
   case BlockType::TapeEcho:
    return page==0?AdvancedEditorPage{"SOUND",8,{1,2,11,3,4,5,6,7}}:
-                  AdvancedEditorPage{"TEMPO",4,{0,8,9,10}};
+                  AdvancedEditorPage{"TEMPO / DUCK",6,{0,8,9,10,12,13}};
   default:break;
  }
  const int first=page*advancedPageCapacity;

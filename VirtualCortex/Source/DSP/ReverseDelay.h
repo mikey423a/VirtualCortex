@@ -29,6 +29,7 @@ public:
 
  void prepare(double sampleRate) {
   rate=timefx::sampleRate(sampleRate);
+  duck.prepare(rate);
   smoothing=timefx::step(rate,.02);
   transitionFrames=timefx::frames(rate,.03);
   // A reverse grain starts one window back. Reading backwards increases
@@ -55,6 +56,8 @@ public:
    next=active;
   }
  }
+
+ void setDucking(float amount,float releaseMs) noexcept {duck.configure(amount,releaseMs);}
 
  std::array<float,2> process(float left,float right) noexcept {
   if(rate==0.)return {left,right};
@@ -84,10 +87,12 @@ public:
   }
   const float mid=.5f*(low[0]+low[1]);
   const float side=.5f*(low[0]-low[1])*current[3];
-  return {left+current[4]*(mid+side-left),right+current[4]*(mid-side-right)};
+  const float gain=duck.gain(left,right);
+  return {left+current[4]*((mid+side)*gain-left),right+current[4]*((mid-side)*gain-right)};
  }
 
 private:
+ timefx::WetDucker duck;
  void update() noexcept {
   if(rate==0.)return;
   targetLength=2*timefx::frames(rate,.0005*std::clamp(parameters[0],25.f,maxTimeMs));

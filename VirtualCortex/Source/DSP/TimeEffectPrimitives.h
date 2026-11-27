@@ -27,6 +27,44 @@ inline float clean(float sample) noexcept {
  return std::isfinite(sample)?std::clamp(sample,-8.f,8.f):0.f;
 }
 
+// One envelope for the stereo wet output. Keep this gain outside the
+// repeat feedback loop so the input can duck repeats without cutting tails.
+class WetDucker {
+public:
+ void prepare(double sampleRate) noexcept {
+  rate=sampleRate;
+  attack=step(rate,.005);
+  release=step(rate,releaseMs*.001);
+  smoothing=step(rate,.020);
+  envelope=0.f;
+  amount=target;
+  started=false;
+ }
+
+ void configure(float depth,float milliseconds) noexcept {
+  target=depth;
+  if(!started)amount=target;
+  if(milliseconds!=releaseMs){
+   releaseMs=milliseconds;
+   release=step(rate,releaseMs*.001);
+  }
+ }
+
+ float gain(float left,float right) noexcept {
+  started=true;
+  amount=approach(amount,target,smoothing);
+  const float peak=std::max(std::abs(clean(left)),std::abs(clean(right)));
+  envelope=approach(envelope,peak,peak>envelope?attack:release);
+  return 1.f/(1.f+8.f*amount*envelope);
+ }
+
+private:
+ double rate=48000.;
+ float attack=0.f,release=0.f,smoothing=0.f,releaseMs=250.f;
+ float envelope=0.f,amount=0.f,target=0.f;
+ bool started=false;
+};
+
 class Delay {
 public:
  void prepare(std::size_t frames) {

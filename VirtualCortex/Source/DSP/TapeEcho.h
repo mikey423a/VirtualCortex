@@ -14,6 +14,7 @@ public:
 
  void prepare(double sampleRate) {
   rate=timefx::sampleRate(sampleRate);
+  duck.prepare(rate);
   smoothing=timefx::step(rate,.025);
   // Bound the movement of the read head during large automation jumps.
   timeSmoothing=timefx::step(rate,.16);
@@ -43,6 +44,8 @@ public:
   smoothDrive=enabled;
   if(!started)driveFadePosition=enabled?driveFadeLength:0;
  }
+
+ void setDucking(float amount,float releaseMs) noexcept {duck.configure(amount,releaseMs);}
 
  std::array<float,2> process(float left,float right) noexcept {
   if(rate==0.)return {left,right};
@@ -83,10 +86,12 @@ public:
    track.previousRecord=record;
    track.tape.push(write);
   }
-  return {left+current[7]*(wet[0]-left),right+current[7]*(wet[1]-right)};
+  const float gain=duck.gain(left,right);
+  return {left+current[7]*(wet[0]*gain-left),right+current[7]*(wet[1]*gain-right)};
  }
 
 private:
+ timefx::WetDucker duck;
  static float saturate(float sample,float drive) noexcept {
   return sample/(1.f+drive*std::abs(sample));
  }
