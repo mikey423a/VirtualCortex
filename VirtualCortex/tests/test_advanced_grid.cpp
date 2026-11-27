@@ -432,6 +432,35 @@ static void checkNewDelayTempo(double rate,BlockType block,int sync,int tempo,in
  }
 }
 
+static void checkGridPreDelayEndpoint(double rate){
+ for(const auto block:{BlockType::StereoPlateReverb,BlockType::ShimmerReverb}){
+  const int type=static_cast<int>(block);
+  const int mode=block==BlockType::StereoPlateReverb?6:9;
+  auto values=advancedDefaults(type);
+  check(values[mode]==0.f,"Pre-delay crossfade changed the preset default");
+  AdvancedGridEffect changing(type),fixed(type);
+  changing.prepare(rate);
+  fixed.prepare(rate);
+  values[1]=0.f;
+  values[5]=1.f;
+  values[mode]=1.f;
+  changing.configure(values);
+  values[1]=225.f;
+  fixed.configure(values);
+  double wet=0.;
+  const int pulse=static_cast<int>(rate*.07);
+  for(int i=0;i<static_cast<int>(rate*.44);++i){
+   if(i==9)changing.configure(values);
+   const float input=i==pulse?.6f:0.f;
+   const auto actual=changing.process(input,-.4f*input);
+   const auto reference=fixed.process(input,-.4f*input);
+   check(actual==reference,"Grid pre-delay crossfade failed to arrive at the new fixed tap");
+   wet+=actual[0]*actual[0]+actual[1]*actual[1];
+  }
+  check(wet>1.e-5,"Grid pre-delay endpoint test never processed wet audio");
+ }
+}
+
 static void checkAdvancedEditorPages(){
  for(int type=firstAdvanced;type<=lastAdvanced;++type){
   std::array<bool,advancedCapacity> seen{};
@@ -461,6 +490,8 @@ static void checkAdvancedEditorPages(){
  };
  assertPage(BlockType::ReverseDelay,1,"TEMPO",{"rdSync","rdBpm","rdBeats"});
  assertPage(BlockType::TapeEcho,1,"TEMPO",{"teSync","teBpm","teBeats"});
+ assertPage(BlockType::ShimmerReverb,0,"REVERB",
+            {"shDecay","shPreDelay","shDamping","shDiffusion","shWidth","shMix","shPreCrossfade"});
  assertPage(BlockType::ShimmerReverb,1,"PITCH",{"shInterval","shFeedback","shTone"});
  assertPage(BlockType::RotarySpeaker,0,"SPEED",{"rsFastOn","rsSlow","rsFast","rsRamp"});
 }
@@ -493,6 +524,7 @@ int main(){try{
   checkStereoLinkedCompressor(rate);
   checkHarmonicTremolo(rate);
   checkSpringReverb(rate);
+  checkGridPreDelayEndpoint(rate);
   checkNewEffectMonoGrid(rate);
  }
  checkNewDelayTempo(48000.,BlockType::ReverseDelay,6,7,8);

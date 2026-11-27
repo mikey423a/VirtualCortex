@@ -82,6 +82,95 @@ void checkPlate(double rate) {
           <<", bright/dark difference energy "<<brightHigh<<" / "<<darkHigh<<'\n';
 }
 
+void checkPreDelayCrossfade(double rate) {
+ vc::PlateReverb fixed,glide,fade;
+ const auto settings=[](vc::PlateReverb& effect,float delay){
+  effect.configure(.8f,delay,4400.f,.65f,1.f,1.f);
+ };
+ for(auto* effect:{&fixed,&glide,&fade}){
+  effect->prepare(rate);
+  settings(*effect,0.f);
+ }
+ fade.setPreDelayCrossfade(true);
+ const int change=static_cast<int>(rate*.45);
+ const int end=change+static_cast<int>(rate*.2);
+ double glideError=0.,fadeError=0.,wetEnergy=0.;
+ for(int i=0;i<end;++i){
+  if(i==change){
+   settings(glide,100.f);
+   settings(fade,100.f);
+  }
+  // The two fixed taps have the same phase for these carriers. This
+  // isolates the pitch error from moving a read head during the change.
+  const float left=.2f*tone(400.*i/rate),right=.16f*tone(700.*i/rate);
+  const auto a=fixed.process(left,right);
+  const auto b=glide.process(left,right);
+  const auto c=fade.process(left,right);
+  if(i<change)continue;
+  for(int ch=0;ch<2;++ch){
+   glideError+=(a[ch]-b[ch])*(a[ch]-b[ch]);
+   fadeError+=(a[ch]-c[ch])*(a[ch]-c[ch]);
+   wetEnergy+=a[ch]*a[ch];
+  }
+ }
+ check(wetEnergy>.1&&glideError>wetEnergy*.025,"Pre-delay motion test did not exercise the glide");
+ check(fadeError<wetEnergy*1.e-5&&fadeError<glideError*1.e-4,"Fixed-head pre-delay shift altered the phase-matched tones");
+ std::cout<<"pre-delay "<<rate<<" Hz relative wet error glide "<<glideError/wetEnergy
+          <<", crossfade "<<fadeError/wetEnergy<<'\n';
+}
+
+void checkPreDelayRetarget(double rate,bool pitched) {
+ vc::PlateReverb rapid(pitched),reference(pitched);
+ const auto settings=[](vc::PlateReverb& effect,float delay){
+  effect.configure(2.2f,delay,5200.f,.5f,1.f,.85f,12.f,.5f,6200.f);
+ };
+ for(auto* effect:{&rapid,&reference}){
+  effect->prepare(rate);
+  effect->setPreDelayCrossfade(true);
+  settings(*effect,18.f);
+ }
+ const int length=static_cast<int>(std::lround(rate*.03));
+ const int change=static_cast<int>(rate*.25);
+ for(int i=0;i<change+4*length;++i){
+  if(i==change){settings(rapid,170.f);settings(reference,170.f);}
+  if(i==change+length/4)settings(rapid,1.f);
+  if(i==change+length/2)settings(rapid,250.f);
+  if(i==change+length)settings(reference,250.f);
+  if(i==change+length+3)rapid.setPreDelayCrossfade(false);
+  if(i==change+2*length)reference.setPreDelayCrossfade(false);
+  const auto left=.13f*tone(333.*i/rate),right=.07f*tone(477.*i/rate);
+  const auto actual=rapid.process(left,right);
+  const auto expected=reference.process(left,right);
+  check(std::isfinite(actual[0])&&std::isfinite(actual[1]),"Pre-delay retarget produced non-finite audio");
+  check(actual==expected,"Rapid edits or disabling crossfade interrupted the in-progress fade");
+ }
+ // A restart must snap directly to the saved delay and clear the old tail.
+ rapid.prepare(rate);
+ reference.prepare(rate);
+ rapid.setPreDelayCrossfade(true);
+ reference.setPreDelayCrossfade(false);
+ for(int i=0;i<static_cast<int>(rate*.5);++i){
+  const float input=i==10?.7f:0.f;
+  check(rapid.process(input,0.f)==reference.process(input,0.f),"Pre-delay retained a fade after restart");
+ }
+
+ // A pre-delay change during an already ringing tail should not restart
+ // or attenuate the tank when both pre-delay taps contain silence.
+ rapid.prepare(rate);
+ reference.prepare(rate);
+ settings(rapid,0.f);
+ settings(reference,0.f);
+ const int tailChange=static_cast<int>(rate*.36);
+ for(int i=0;i<tailChange+2*length;++i){
+  if(i==tailChange)settings(rapid,250.f);
+  const float input=i==10?.7f:0.f;
+  const auto actual=rapid.process(input,0.f);
+  const auto expected=reference.process(input,0.f);
+  check(std::abs(actual[0]-expected[0])<1.e-6f&&std::abs(actual[1]-expected[1])<1.e-6f,
+        "Pre-delay edit disturbed the established tail");
+ }
+}
+
 void checkShimmer(double rate) {
  vc::PlateReverb plate,neutral(true),pitched(true);
  for(auto* effect:{&plate,&neutral,&pitched})effect->prepare(rate);
@@ -469,6 +558,9 @@ int main() {
  try{
   for(double rate:{44100.,48000.,96000.}){
    checkPlate(rate);
+   checkPreDelayCrossfade(rate);
+   checkPreDelayRetarget(rate,false);
+   checkPreDelayRetarget(rate,true);
    checkShimmer(rate);
    checkRotary(rate);
    checkReverse(rate);

@@ -52,6 +52,8 @@ public:
  void prepare(double sampleRate) {
   rate=timefx::sampleRate(sampleRate);
   smoothing=timefx::step(rate,.025);
+  preFadeLength=timefx::frames(rate,.030);
+  preFadeRemaining=0;
   inputPole=timefx::pole(rate,100.);
   constexpr std::array<double,4> diffuserTimes{.00231,.00337,.00511,.00713};
   for(std::size_t ch=0;ch<inputs.size();++ch){
@@ -83,11 +85,29 @@ public:
   if(!started)current=target;
  }
 
+ void setPreDelayCrossfade(bool enabled) noexcept {preCrossfade=enabled;}
+
  std::array<float,2> process(float left,float right) noexcept {
   if(rate==0.)return {left,right};
   started=true;
-  for(std::size_t i=0;i<current.size();++i)
+  for(std::size_t i=1;i<current.size();++i)
    current[i]=timefx::approach(current[i],target[i],smoothing);
+
+  // The two delays stay fixed for each fade. If controls change during
+  // it, the next fade takes the latest target after this one reaches its
+  // endpoint. Turning the mode off also finishes the current fade.
+  auto& preDelay=current[preDelayIndex];
+  const float requested=target[preDelayIndex];
+  if(preFadeRemaining==0){
+   if(!preCrossfade)preDelay=timefx::approach(preDelay,requested,smoothing);
+   else if(requested!=preDelay){
+    nextPreDelay=requested;
+    preFadeRemaining=preFadeLength;
+   }
+  }
+  const bool preFading=preFadeRemaining!=0;
+  const float fade=preFading?static_cast<float>(preFadeLength-preFadeRemaining+1)/preFadeLength:0.f;
+  const float preBlend=fade*fade*(3.f-2.f*fade);
 
   const std::array<float,2> dry{left,right};
   std::array<float,2> excitation{},wet{};
@@ -96,11 +116,17 @@ public:
    const float clean=timefx::clean(dry[ch]);
    input.low+=inputPole*(clean-input.low);
    input.preDelay.push(clean-input.low);
-   float sample=input.preDelay.interpolate(1.f+current[preDelayIndex]);
+   float sample=input.preDelay.interpolate(1.f+preDelay);
+   if(preFading){
+    const float next=input.preDelay.interpolate(1.f+nextPreDelay);
+    sample=preBlend==1.f?next:sample+preBlend*(next-sample);
+   }
    for(std::size_t i=0;i<input.times.size();++i)
     sample=input.diffusers[i].allpass(sample,input.times[i],current[diffusionIndex]*(i%2?-1.f:1.f));
    excitation[ch]=sample;
   }
+
+  if(preFading&&--preFadeRemaining==0)preDelay=nextPreDelay;
 
   // The eight-line Householder reflection is orthogonal. Loss is set from
   // each line's actual delay, with additional frequency-dependent damping.
@@ -160,7 +186,9 @@ private:
  static constexpr std::array<std::array<float,8>,2> outputs{{{1,-1,1,-1,-1,1,-1,1},{1,1,-1,-1,-1,-1,1,1}}};
  double rate=0.;
  float smoothing=0.f,inputPole=0.f;
- bool started=false;
+ bool started=false,preCrossfade=false;
+ float nextPreDelay=0.f;
+ std::size_t preFadeLength=1,preFadeRemaining=0;
  Parameters parameters;
  std::array<float,15> current{},target{};
  std::array<Input,2> inputs;

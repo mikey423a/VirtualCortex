@@ -166,15 +166,16 @@ inline constexpr std::array<AdvancedDefinition,lastAdvanced-firstAdvanced+1> adv
   {"spWidth","WIDTH",0.f,1.5f,1.f,false},
   {"spMix","MIX",0.f,1.f,.28f,false},
  }}},
- {"Stereo Plate Reverb",6,{{
+ {"Stereo Plate Reverb",7,{{
   {"plDecay","DECAY (s)",.35f,12.f,2.4f,false},
   {"plPreDelay","PRE-DELAY (ms)",0.f,250.f,18.f,false},
   {"plDamping","DAMPING (Hz)",1000.f,14000.f,5800.f,false},
   {"plDiffusion","DIFFUSION",0.f,1.f,.75f,false},
   {"plWidth","WIDTH",0.f,1.5f,1.f,false},
   {"plMix","MIX",0.f,1.f,.25f,false},
+  {"plPreCrossfade","PRE-DELAY CROSSFADE",0.f,1.f,0.f,true},
  }}},
- {"Shimmer Reverb",9,{{
+ {"Shimmer Reverb",10,{{
   {"shDecay","DECAY (s)",.35f,12.f,3.5f,false},
   {"shPreDelay","PRE-DELAY (ms)",0.f,250.f,18.f,false},
   {"shDamping","DAMPING (Hz)",1000.f,14000.f,7200.f,false},
@@ -184,6 +185,7 @@ inline constexpr std::array<AdvancedDefinition,lastAdvanced-firstAdvanced+1> adv
   {"shInterval","INTERVAL (st)",-12.f,12.f,12.f,false},
   {"shFeedback","PITCHED FEEDBACK",0.f,1.f,.65f,false},
   {"shTone","PITCHED DAMPING (Hz)",800.f,14000.f,7200.f,false},
+  {"shPreCrossfade","PRE-DELAY CROSSFADE",0.f,1.f,0.f,true},
  }}},
  {"Rotary Speaker",9,{{
   {"rsSlow","SLOW (Hz)",.2f,2.f,.8f,false},
