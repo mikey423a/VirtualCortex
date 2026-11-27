@@ -76,7 +76,10 @@ public:
     break;
    case 44:rotary->configure(v[0],v[1],v[2],v[3],v[4],v[5],v[6],v[7],v[8]);break;
    case 45:reverseDelay->configure(sequenceStepMilliseconds(v[0],tempo(7),v[8],v[6]>.5f),v[1],v[2],v[3],v[4],v[5]);break;
-   case 46:tapeEcho->configure(sequenceStepMilliseconds(v[0],tempo(9),v[10],v[8]>.5f),v[1],v[2],v[3],v[4],v[5],v[6],v[7]);break;
+   case 46:
+    tapeEcho->configure(sequenceStepMilliseconds(v[0],tempo(9),v[10],v[8]>.5f),v[1],v[2],v[3],v[4],v[5],v[6],v[7]);
+    tapeEcho->setSmoothDrive(v[11]>.5f);
+    break;
    case 47:polyphonicPitch->configure(v[0],v[1],v[2]>.5f);break;
   }
  }

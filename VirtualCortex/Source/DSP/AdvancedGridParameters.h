@@ -209,7 +209,7 @@ inline constexpr std::array<AdvancedDefinition,lastAdvanced-firstAdvanced+1> adv
   {"rdBpm","FALLBACK BPM",20.f,300.f,120.f,false},
   {"rdBeats","WINDOW BEATS",.125f,4.f,1.f,false},
  }}},
- {"Tape Echo",11,{{
+ {"Tape Echo",12,{{
   {"teTime","TIME (ms, MAX 2000)",25.f,2000.f,345.f,false},
   {"teFeedback","FEEDBACK",0.f,.94f,.38f,false},
   {"teDrive","TAPE DRIVE (dB)",0.f,24.f,7.f,false},
@@ -221,6 +221,7 @@ inline constexpr std::array<AdvancedDefinition,lastAdvanced-firstAdvanced+1> adv
   {"teSync","TEMPO SYNC",0.f,1.f,0.f,true},
   {"teBpm","FALLBACK BPM",20.f,300.f,120.f,false},
   {"teBeats","DELAY BEATS",.125f,4.f,1.f,false},
+  {"teSmoothDrive","SMOOTH DRIVE",0.f,1.f,0.f,true},
  }}},
  {"Polyphonic Pitch Shift",3,{{
   {"ppTranspose","TRANSPOSE (st)",-12.f,12.f,-2.f,false},

@@ -357,6 +357,69 @@ void checkTape(double rate) {
           <<first<<" / "<<second<<" / "<<drivenFirst<<'\n';
 }
 
+void checkTapeSmoothDrive(double rate) {
+ vc::TapeEcho classic,smoothed;
+ for(auto* effect:{&classic,&smoothed}){
+  effect->prepare(rate);
+  effect->configure(40.f,0.f,24.f,14000.f,0.f,0.f,0.f,1.f);
+ }
+ smoothed.setSmoothDrive(true);
+
+ // Fractional Nyquist test: the third harmonic folds to .46 * rate
+ // and the fifth to .10 * rate. Ratios are normalized to each output's
+ // fundamental, so a reduction cannot come from turning it down.
+ constexpr double carrier=.18,thirdFold=.46,fifthFold=.10;
+ std::array<Band,3> original{},averaged{};
+ for(int i=0;i<static_cast<int>(rate*.6);++i){
+  const float x=.8f*tone(carrier*i);
+  const auto a=classic.process(x,0.f);
+  const auto b=smoothed.process(x,0.f);
+  check(a[1]==0.f&&b[1]==0.f,"Smooth Drive leaked into the silent tape track");
+  if(i<static_cast<int>(rate*.3))continue;
+  for(std::size_t line=0;line<original.size();++line){
+   constexpr std::array<double,3> frequencies{carrier,thirdFold,fifthFold};
+   original[line].add(a[0],frequencies[line]*i);
+   averaged[line].add(b[0],frequencies[line]*i);
+  }
+ }
+ const auto carrierClassic=original[0].amplitude(),carrierSmooth=averaged[0].amplitude();
+ check(carrierSmooth>.8*carrierClassic&&carrierSmooth>.04,"Smooth Drive excessively attenuated the carrier");
+ const double third=(averaged[1].amplitude()/carrierSmooth)/(original[1].amplitude()/carrierClassic);
+ const double fifth=(averaged[2].amplitude()/carrierSmooth)/(original[2].amplitude()/carrierClassic);
+ check(third<.67&&fifth<.07,"Smooth Drive did not sufficiently reduce the folded components");
+ std::cout<<"tape Smooth Drive "<<rate<<" Hz fold reduction "<<-20*std::log10(third)
+          <<" dB / "<<-20*std::log10(fifth)<<" dB\n";
+
+ classic.prepare(rate);
+ smoothed.prepare(rate);
+ for(auto* effect:{&classic,&smoothed})
+  effect->configure(40.f,.65f,0.f,14000.f,0.f,0.f,0.f,1.f);
+ for(int i=0;i<static_cast<int>(rate*.15);++i){
+  const float x=.2f*tone(1280.*i/rate);
+  check(classic.process(x,0.f)==smoothed.process(x,0.f),"Smooth Drive modified zero-drive audio");
+ }
+ smoothed.configure(30.f,.94f,24.f,14000.f,.8f,.7f,1.f,1.f);
+ const int stop=static_cast<int>(rate*.24);
+ std::array<float,2> previous{};
+ double early=0.,late=0.;
+ for(int i=0;i<static_cast<int>(rate*2.5);++i){
+  if(i<stop&&i%293==0)smoothed.setSmoothDrive((i/293)%3!=0);
+  if(i==stop)smoothed.setSmoothDrive(true);
+  if(i==stop+50)smoothed.configure(30.f,.94f,.01f,14000.f,.8f,.7f,1.f,1.f);
+  const float x=i<stop?.2f*tone(769.*i/rate):0.f;
+  const auto y=smoothed.process(x,-.4f*x);
+  for(std::size_t ch=0;ch<y.size();++ch)
+   check(std::abs(y[ch])<1.f&&std::abs(y[ch]-previous[ch])<.25f,"Tape drive automation diverged");
+  if(i>stop&&i<stop+static_cast<int>(rate*.12))early+=y[0]*y[0];
+  if(i>static_cast<int>(rate*2.25))late+=y[0]*y[0];
+  previous=y;
+ }
+ check(early>1.e-4&&late<early*.01,"Smooth Drive did not retain a decaying feedback tail");
+ smoothed.prepare(rate);
+ for(int i=0;i<static_cast<int>(rate*.07);++i)
+  check(smoothed.process(0.f,0.f)==Frame{},"Smooth Drive restart retained the tape history");
+}
+
 void checkPitch(double rate,float semitones,bool lowChord=false,bool shortDelay=false) {
  vc::PolyphonicPitchShift shifted(shortDelay);
  shifted.prepare(rate);
@@ -565,6 +628,7 @@ int main() {
    checkRotary(rate);
    checkReverse(rate);
    checkTape(rate);
+   checkTapeSmoothDrive(rate);
    checkPitch(rate,-5.f);
    checkPitch(rate,-5.f,true,true);
    checkPitchLatency(rate);

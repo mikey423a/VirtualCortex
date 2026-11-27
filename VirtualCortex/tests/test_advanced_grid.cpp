@@ -461,6 +461,33 @@ static void checkGridPreDelayEndpoint(double rate){
  }
 }
 
+static void checkTapeDriveBinding(){
+ const int type=static_cast<int>(BlockType::TapeEcho);
+ auto values=advancedDefaults(type);
+ check(values[11]==0.f,"Smooth Drive changed the preset default");
+ AdvancedGridEffect grid(type);
+ TapeEcho direct,classic;
+ constexpr double rate=48000.;
+ grid.prepare(rate);
+ direct.prepare(rate);
+ classic.prepare(rate);
+ values[7]=1.f;
+ values[11]=1.f;
+ grid.configure(values);
+ for(auto* tape:{&direct,&classic})
+  tape->configure(values[0],values[1],values[2],values[3],values[4],values[5],values[6],values[7]);
+ direct.setSmoothDrive(true);
+ double difference=0.;
+ for(int i=0;i<32000;++i){
+  const float left=.18f*std::sin(i*.76f),right=.12f*std::cos(i*.85f);
+  const auto actual=grid.process(left,right);
+  const auto other=classic.process(left,right);
+  check(actual==direct.process(left,right),"Tape Smooth Drive control is unbound");
+  difference+=(actual[0]-other[0])*(actual[0]-other[0]);
+ }
+ check(difference>.05,"Tape Smooth Drive binding test never reached saturation");
+}
+
 static void checkAdvancedEditorPages(){
  for(int type=firstAdvanced;type<=lastAdvanced;++type){
   std::array<bool,advancedCapacity> seen{};
@@ -489,7 +516,9 @@ static void checkAdvancedEditorPages(){
    check(std::string_view(def.controls[layout.indices[i++]].id)==id,"Effect controls on wrong page");
  };
  assertPage(BlockType::ReverseDelay,1,"TEMPO",{"rdSync","rdBpm","rdBeats"});
- assertPage(BlockType::TapeEcho,1,"TEMPO",{"teSync","teBpm","teBeats"});
+ assertPage(BlockType::TapeEcho,0,"SOUND",{"teFeedback","teDrive","teSmoothDrive","teTone","teWow",
+                                        "teFlutter","teSpread","teMix"});
+ assertPage(BlockType::TapeEcho,1,"TEMPO",{"teTime","teSync","teBpm","teBeats"});
  assertPage(BlockType::ShimmerReverb,0,"REVERB",
             {"shDecay","shPreDelay","shDamping","shDiffusion","shWidth","shMix","shPreCrossfade"});
  assertPage(BlockType::ShimmerReverb,1,"PITCH",{"shInterval","shFeedback","shTone"});
@@ -498,6 +527,7 @@ static void checkAdvancedEditorPages(){
 
 int main(){try{
  checkAdvancedEditorPages();
+ checkTapeDriveBinding();
  for(int type=firstAdvanced;type<=lastAdvanced;++type){
   PortableAudioEngine moved,reference;moved.prepare(8000);reference.prepare(8000);
   SignalGrid g;g.set(0,0,{(BlockType)type,true});std::array<bool,4> enabled{true,false,false,false};
