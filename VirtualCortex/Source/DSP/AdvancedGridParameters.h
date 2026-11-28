@@ -4,7 +4,7 @@
 #include <cmath>
 #include <algorithm>
 namespace vc {
-inline constexpr int firstAdvanced=30,lastAdvanced=static_cast<int>(BlockType::PolyphonicPitchShift),advancedCapacity=24;
+inline constexpr int firstAdvanced=30,lastAdvanced=static_cast<int>(BlockType::AmpTightHighGain),advancedCapacity=24;
 inline constexpr bool isAdvanced(int type) noexcept {return type>=firstAdvanced&&type<=lastAdvanced;}
 struct AdvancedControl {const char* id;const char* label;float low,high,initial;bool toggle;};
 struct AdvancedDefinition {const char* name;int count;std::array<AdvancedControl,advancedCapacity> controls;};
@@ -231,6 +231,26 @@ inline constexpr std::array<AdvancedDefinition,lastAdvanced-firstAdvanced+1> adv
   {"ppTranspose","TRANSPOSE (st)",-12.f,12.f,-2.f,false},
   {"ppMix","MIX",0.f,1.f,1.f,false},
   {"ppShortDelay","SHORTER DELAY",0.f,1.f,0.f,true},
+ }}},
+ {"American Clean",8,{{
+  {"acGain","GAIN (dB)",0.f,26.f,4.f,false},
+  {"acBass","BASS (dB)",-12.f,12.f,0.f,false},
+  {"acMid","MID (dB)",-12.f,12.f,0.f,false},
+  {"acTreble","TREBLE (dB)",-12.f,12.f,0.f,false},
+  {"acPresence","PRESENCE (dB)",-8.f,8.f,0.f,false},
+  {"acSag","SAG",0.f,1.f,.32f,false},
+  {"acOutput","OUTPUT (dB)",-24.f,6.f,-2.f,false},
+  {"acBright","BRIGHT",0.f,1.f,0.f,true},
+ }}},
+ {"Tight High Gain",8,{{
+  {"tgGain","GAIN (dB)",12.f,42.f,27.f,false},
+  {"tgBass","BASS (dB)",-12.f,12.f,0.f,false},
+  {"tgMid","MID (dB)",-12.f,12.f,0.f,false},
+  {"tgTreble","TREBLE (dB)",-12.f,12.f,0.f,false},
+  {"tgPresence","PRESENCE (dB)",-8.f,8.f,0.f,false},
+  {"tgSag","SAG",0.f,1.f,.25f,false},
+  {"tgOutput","OUTPUT (dB)",-24.f,6.f,-5.f,false},
+  {"tgTight","TIGHT",0.f,1.f,.75f,false},
  }}},
 }};
 using AdvancedValues=std::array<float,advancedCapacity>;

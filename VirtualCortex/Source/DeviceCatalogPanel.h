@@ -94,6 +94,8 @@ private:
    case vc::BlockType::ReverseDelay:info+="\nOverlapping reverse repeats with swell and optional tempo sync.";break;
    case vc::BlockType::TapeEcho:info+="\nTape-inspired repeats with saturation, wow, flutter and optional tempo sync.";break;
    case vc::BlockType::PolyphonicPitchShift:info+="\nShifts chords up or down an octave. At 48 kHz, Shorter Delay reduces nominal wet-path latency from 42.7 ms to 26.7 ms.";break;
+   case vc::BlockType::AmpAmericanClean:info+="\nOriginal clean-to-breakup amp with Bright and Sag. Pair with a Cabinet block or IR.";break;
+   case vc::BlockType::AmpTightHighGain:info+="\nOriginal cascaded amp with Tight and Sag controls. Pair with a Cabinet block or IR.";break;
    default:break;
   }
   if(e->implementationType==28||e->implementationType==29)info+="\nPlacement: global input processor.\n";

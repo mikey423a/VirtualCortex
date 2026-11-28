@@ -16,6 +16,7 @@
 #include "ReverseDelay.h"
 #include "TapeEcho.h"
 #include "PolyphonicPitchShift.h"
+#include "OriginalAmpVoice.h"
 #include <memory>
 namespace vc {
 // One independently owned effect per slot. Construction/prepare/destruction are
@@ -37,6 +38,8 @@ public:
    case 45:reverseDelay=std::make_unique<ReverseDelay>();break;
    case 46:tapeEcho=std::make_unique<TapeEcho>();break;
    case 47:polyphonicPitch=std::make_unique<PolyphonicPitchShift>(true);break;
+   case 48:amp=std::make_unique<OriginalAmpVoice>(OriginalAmpVoice::Voice::AmericanClean);break;
+   case 49:amp=std::make_unique<OriginalAmpVoice>(OriginalAmpVoice::Voice::TightHighGain);break;
   }
  }
  int kind()const noexcept{return type;}
@@ -46,6 +49,7 @@ public:
   if(reverseDelay)reverseDelay->prepare(rate);
   if(tapeEcho)tapeEcho->prepare(rate);
   if(polyphonicPitch)polyphonicPitch->prepare(rate);
+  if(amp)amp->prepare(rate);
  }
  void configure(const AdvancedValues& v,float hostTempo=0) noexcept {
   values=v;auto tempo=[&](int i){return hostTempo>0?hostTempo:v[i];};
@@ -85,6 +89,7 @@ public:
     tapeEcho->setDucking(v[12],v[13]);
     break;
    case 47:polyphonicPitch->configure(v[0],v[1],v[2]>.5f);break;
+   case 48:case 49:amp->configure(v[0],v[1],v[2],v[3],v[4],v[5],v[6],v[7]);break;
   }
  }
  std::array<float,2> process(float l,float r,bool stereo=true) noexcept {
@@ -103,6 +108,7 @@ public:
   if(reverseDelay)return reverseDelay->process(l,r);
   if(tapeEcho)return tapeEcho->process(l,r);
   if(polyphonicPitch)return polyphonicPitch->process(l,r,stereo);
+  if(amp)return amp->process(l,r);
   return {l,r};
  }
  void command(unsigned bits)noexcept {if(loop)loop->command(bits);}
@@ -122,5 +128,6 @@ private:
  std::unique_ptr<ReverseDelay> reverseDelay;
  std::unique_ptr<TapeEcho> tapeEcho;
  std::unique_ptr<PolyphonicPitchShift> polyphonicPitch;
+ std::unique_ptr<OriginalAmpVoice> amp;
 };
 }

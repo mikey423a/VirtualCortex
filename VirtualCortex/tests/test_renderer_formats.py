@@ -127,3 +127,17 @@ fallback_manual=routed_wav('manual-fallback-equivalent',tempo_chain+
 assert fallback==fallback_manual
 assert routed_wav('tempo-with-sync-off','tempo 150\n'+tempo_chain)==routed_wav('sync-off',tempo_chain)
 print('WAV tempo passed: shared clock, per-slot fallbacks and sync-off timing')
+
+# New amps are actual grid processors and their output can feed a Cabinet.
+def amp_grid(name):
+    return f'lane 0 on\nslot 0 0 "{name}" on\n'
+clean_amp=routed_wav('american-clean',amp_grid('American Clean'))
+high_amp=routed_wav('tight-high-gain',amp_grid('Tight High Gain'))
+assert clean_amp!=high_amp and clean_amp!=payload and high_amp!=payload
+clean_with_cab=routed_wav('american-clean-cab',amp_grid('American Clean')+'slot 0 1 Cabinet on\n')
+assert clean_amp!=clean_with_cab
+for rendered in (clean_amp,high_amp,clean_with_cab):
+    stereo_values=struct.unpack(f'<{len(signals)}f',rendered)
+    assert all(math.isfinite(value) for value in stereo_values)
+    assert sum(value*value for value in stereo_values)>1e-4
+print('WAV amps passed: original voices produce distinct output, cabinet consumes the amp signal')
