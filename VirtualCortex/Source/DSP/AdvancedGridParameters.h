@@ -4,7 +4,7 @@
 #include <cmath>
 #include <algorithm>
 namespace vc {
-inline constexpr int firstAdvanced=30,lastAdvanced=static_cast<int>(BlockType::SympatheticStrings),advancedCapacity=24;
+inline constexpr int firstAdvanced=30,lastAdvanced=static_cast<int>(BlockType::SpectralGlitch),advancedCapacity=24;
 inline constexpr bool isAdvanced(int type) noexcept {return type>=firstAdvanced&&type<=lastAdvanced;}
 struct AdvancedControl {const char* id;const char* label;float low,high,initial;bool toggle;float step=0.f;};
 struct AdvancedDefinition {const char* name;int count;std::array<AdvancedControl,advancedCapacity> controls;};
@@ -303,6 +303,18 @@ inline constexpr std::array<AdvancedDefinition,lastAdvanced-firstAdvanced+1> adv
   {"ssDecay","DECAY (s)",.2f,3.f,1.5f,false},
   {"ssDamping","HIGH DAMPING",0.f,1.f,.35f,false},
   {"ssMix","MIX",0.f,1.f,.3f,false},
+ }}},
+ {"Spectral Glitch",10,{{
+  {"sgCentre","BAND CENTRE (Hz)",120.f,6000.f,2200.f,false},
+  {"sgWidth","BANDWIDTH (OCT)",.5f,4.f,2.f,false},
+  {"sgStep","MANUAL STEP (ms)",20.f,600.f,125.f,false},
+  {"sgBpm","FALLBACK BPM",20.f,300.f,120.f,false},
+  {"sgBeats","BEATS PER STEP",.125f,.5f,.25f,false},
+  {"sgSync","TEMPO SYNC",0.f,1.f,1.f,true},
+  {"sgBursts","BURSTS PER STEP",1.f,8.f,4.f,false,1.f},
+  {"sgGate","GATE LENGTH",.25f,1.f,.65f,false},
+  {"sgReverse","ALTERNATE REVERSE",0.f,1.f,0.f,true},
+  {"sgMix","MIX",0.f,1.f,.8f,false},
  }}},
 }};
 using AdvancedValues=std::array<float,advancedCapacity>;

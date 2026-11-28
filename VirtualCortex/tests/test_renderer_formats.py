@@ -183,3 +183,10 @@ minor=routed_wav('strings-minor',strings_grid+'advanced 0 0 ssMinor 1\n')
 major=routed_wav('strings-major',strings_grid+'advanced 0 0 ssMinor 0\n')
 assert minor!=major and minor!=payload and major!=payload
 print('WAV effects passed: Sympathetic Strings grid placement, tuning and exact dry mix')
+
+spectral=one_slot_grid('Spectral Glitch')+'advanced 0 0 sgCentre 450\n'
+wet=routed_wav('spectral-sync','tempo 150\n'+spectral)
+assert wet!=payload
+assert wet==routed_wav('spectral-manual',spectral+'advanced 0 0 sgSync 0\nadvanced 0 0 sgStep 100\n')
+assert wet!=routed_wav('spectral-reverse','tempo 150\n'+spectral+'advanced 0 0 sgReverse 1\n')
+assert payload==routed_wav('spectral-dry',spectral+'advanced 0 0 sgMix 0\n')

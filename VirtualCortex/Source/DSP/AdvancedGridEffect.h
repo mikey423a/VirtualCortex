@@ -24,6 +24,7 @@
 #include "GlitchRepeat.h"
 #include "FeedbackOvertone.h"
 #include "SympatheticStrings.h"
+#include "SpectralGlitch.h"
 #include <memory>
 namespace vc {
 // One independently owned effect per slot. Construction/prepare/destruction are
@@ -54,6 +55,7 @@ public:
    case 54:glitchRepeat=std::make_unique<GlitchRepeat>();break;
    case 55:feedbackOvertone=std::make_unique<FeedbackOvertone>();break;
    case 56:sympatheticStrings=std::make_unique<SympatheticStrings>();break;
+   case 57:spectralGlitch=std::make_unique<SpectralGlitch>();break;
   }
  }
  int kind()const noexcept{return type;}
@@ -71,6 +73,7 @@ public:
   if(glitchRepeat)glitchRepeat->prepare(rate);
   if(feedbackOvertone)feedbackOvertone->prepare(rate);
   if(sympatheticStrings)sympatheticStrings->prepare(rate);
+  if(spectralGlitch)spectralGlitch->prepare(rate);
  }
  void configure(const AdvancedValues& v,float hostTempo=0) noexcept {
   values=v;auto tempo=[&](int i){return hostTempo>0?hostTempo:v[i];};
@@ -119,6 +122,7 @@ public:
                                    v[4],v[5],v[6]>.5f,v[7]);break;
    case 55:feedbackOvertone->configure(v[0],v[1],v[2],v[3],v[4]);break;
    case 56:sympatheticStrings->configure(v[0],v[1],v[2],v[3],v[4]);break;
+   case 57:spectralGlitch->configure(v[0],v[1],sequenceStepMilliseconds(v[2],tempo(3),v[4],v[5]>.5f),v[6],v[7],v[8]>.5f,v[9]);break;
   }
  }
  std::array<float,2> process(float l,float r,bool stereo=true) noexcept {
@@ -145,6 +149,7 @@ public:
   if(glitchRepeat)return glitchRepeat->process(l,r);
   if(feedbackOvertone)return feedbackOvertone->process(l,r);
   if(sympatheticStrings)return sympatheticStrings->process(l,r);
+  if(spectralGlitch)return spectralGlitch->process(l,r);
   return {l,r};
  }
  void command(unsigned bits)noexcept {if(loop)loop->command(bits);}
@@ -172,5 +177,6 @@ private:
  std::unique_ptr<GlitchRepeat> glitchRepeat;
  std::unique_ptr<FeedbackOvertone> feedbackOvertone;
  std::unique_ptr<SympatheticStrings> sympatheticStrings;
+ std::unique_ptr<SpectralGlitch> spectralGlitch;
 };
 }

@@ -770,6 +770,36 @@ static void checkGlitchRepeat(double rate){
  std::cout<<rate<<" Hz glitch: 150 BPM step "<<step<<" frames, four gated bursts\n";
 }
 
+static void checkSpectralGlitch(double rate){
+ AdvancedGridEffect effect(static_cast<int>(BlockType::SpectralGlitch));
+ auto controls=advancedDefaults(effect.kind());
+ controls[0]=1800.f;
+ controls[1]=2.f;
+ controls[2]=40.f;
+ controls[5]=0.f;
+ controls[7]=.3f;
+ controls[9]=1.f;
+ auto difference=[&](double hz){
+  effect.prepare(rate);
+  effect.configure(controls);
+  double energy=0.;
+  for(int i=0;i<int(rate*.35);++i){
+   const auto input=float(.3*std::sin(2.*timefx::pi*hz*i/rate));
+   const auto out=effect.process(input,0.f);
+   check(std::isfinite(out[0]) && out[1]==0.f,"Spectral glitch stereo isolation");
+   if(i<int(rate*.039))check(out[0]==input,"Capture step should pass dry");
+   if(i>rate*.15)energy+=std::pow(out[0]-input,2);
+  }
+  return energy;
+ };
+ const auto mid=difference(1800.);
+ check(mid>rate*.0002 && difference(82.)<mid*.02,"Low fundamental disturbed by mid-band slicing");
+ controls[0]=180.f;
+ check(difference(180.)>8.*difference(3500.),"Spectral glitch tuning did not move the affected band");
+ controls[9]=0.f;
+ check(difference(180.)==0.,"Spectral glitch zero mix dry mismatch");
+}
+
 static void checkSympatheticStrings(double rate){
  AdvancedGridEffect effect(static_cast<int>(BlockType::SympatheticStrings));
  auto settings=advancedDefaults(effect.kind());
@@ -875,6 +905,7 @@ int main(){try{
   checkGlitchRepeat(rate);
   checkFeedbackOvertone(rate);
   checkSympatheticStrings(rate);
+  checkSpectralGlitch(rate);
   checkStereoADT(rate);
   checkHighBandTamer(rate);
   checkAutoSwell(rate);
