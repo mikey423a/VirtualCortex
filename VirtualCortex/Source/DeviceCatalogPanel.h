@@ -101,6 +101,7 @@ private:
    case vc::BlockType::StereoADT:info+="\nArtificial double tracking with independent short delay taps and gentle drift. Use after the cabinet.";break;
    case vc::BlockType::HighBandTamer:info+="\nStereo-linked dynamic treble cut for bright peaks and hard pick attacks.";break;
    case vc::BlockType::GlitchRepeat:info+="\nTempo-synced stutters, gated chops and alternating reverse slices.";break;
+   case vc::BlockType::SympatheticStrings:info+="\nSix virtual strings ring when the input excites their tuning. Set the root and choose a major or minor triad.";break;
    case vc::BlockType::FeedbackOvertone:info+="\nFades in a harmonic of a sustained single note. Place before heavy distortion for clearer tracking.";break;
    default:break;
   }

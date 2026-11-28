@@ -770,6 +770,38 @@ static void checkGlitchRepeat(double rate){
  std::cout<<rate<<" Hz glitch: 150 BPM step "<<step<<" frames, four gated bursts\n";
 }
 
+static void checkSympatheticStrings(double rate){
+ AdvancedGridEffect effect(static_cast<int>(BlockType::SympatheticStrings));
+ auto settings=advancedDefaults(effect.kind());
+ settings[0]=57.f; // A3
+ settings[2]=.6f;
+ settings[4]=1.f;
+ auto tail=[&](double hz,bool minor,double start){
+  settings[1]=minor?1.f:0.f;
+  effect.prepare(rate);
+  effect.configure(settings);
+  double energy=0.;
+  for(int n=0;n<int(rate*(.5+start+.08));++n){
+   const float in=n<int(.5*rate)?float(.3*std::sin(2.*timefx::pi*hz*n/rate)):0.f;
+   const auto out=effect.process(in,0.f);
+   check(std::isfinite(out[0]) && out[1]==0.f,"Resonator stereo isolation");
+   if(n>=int(rate*(.5+start)))energy+=out[0]*out[0];
+  }
+  return energy;
+ };
+ const auto root=tail(220.,false,0.);
+ check(root>rate*.0002 && root>15.*tail(233.08,false,0.),"Resonator tuning selectivity");
+ check(tail(261.626,true,0.)>12.*tail(261.626,false,0.),"Minor third selection");
+ check(tail(220.,false,.6)<root*.00001,"Resonator tail decay");
+ settings[4]=0.f;
+ effect.configure(settings);
+ check(effect.process(.125f,-.25f)==std::array<float,2>{.125f,-.25f},"Resonator dry mix");
+ effect.prepare(rate);
+ settings[4]=1.f;
+ effect.configure(settings);
+ check(effect.process(0.f,0.f)==std::array<float,2>{},"Resonator restart");
+}
+
 static void checkFeedbackOvertone(double rate){
  AdvancedGridEffect effect(static_cast<int>(BlockType::FeedbackOvertone));
  effect.prepare(rate);
@@ -842,6 +874,7 @@ int main(){try{
  for(double rate:{44100.,48000.,96000.}){
   checkGlitchRepeat(rate);
   checkFeedbackOvertone(rate);
+  checkSympatheticStrings(rate);
   checkStereoADT(rate);
   checkHighBandTamer(rate);
   checkAutoSwell(rate);

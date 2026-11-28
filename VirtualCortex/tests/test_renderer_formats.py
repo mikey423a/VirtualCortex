@@ -176,3 +176,10 @@ overtone_right=struct.unpack(f'<{len(signals)}f',with_overtone)[1::2]
 assert max(map(abs,overtone_right[3200:5100]))>.002
 assert routed_wav('feedback-dry',overtone_grid+'advanced 0 0 foAmount 0\n')==payload
 print('WAV effects passed: Glitch clock and reverse binding, overtone release and dry mode')
+
+strings_grid=one_slot_grid('Sympathetic Strings')
+assert routed_wav('strings-dry',strings_grid+'advanced 0 0 ssMix 0\n')==payload
+minor=routed_wav('strings-minor',strings_grid+'advanced 0 0 ssMinor 1\n')
+major=routed_wav('strings-major',strings_grid+'advanced 0 0 ssMinor 0\n')
+assert minor!=major and minor!=payload and major!=payload
+print('WAV effects passed: Sympathetic Strings grid placement, tuning and exact dry mix')

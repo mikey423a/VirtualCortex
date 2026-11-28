@@ -6,6 +6,10 @@ The existing workflow builds standalone EXE/VST3 with MSVC on Windows Server 202
 
 Current fullscreen uses the full display width at 2560x1440; controls preserve rounded-square blocks and circular knobs. F11 toggles standalone fullscreen and Esc restores windowed mode. See current routing notes for limitations. The historical notes below describe earlier versions and do not supersede the current status.
 
+## Sympathetic Strings (6.56 candidate)
+
+Choose **Sympathetic Strings** in the playable catalog for six resonances tuned to a major or minor chord. See [controls and local validation](../validation/SYMPATHETIC-STRINGS-6.56.md).
+
 ## Shred Lead factory rig (6.56 candidate)
 
 Choose **Shred Lead** from the preset dropdown to load Tight High Gain, Cabinet, Low/High Cut, Grid Stereo Delay and Stereo Plate Reverb in series. Save your current rig before switching. Use a bridge humbucker as a starting point. Lower Gain and raise Tight if the bottom strings get loose, or lower Tight and raise Gain slightly for a lower-output pickup. The Cabinet works with its built-in filter and can also load your own IR.

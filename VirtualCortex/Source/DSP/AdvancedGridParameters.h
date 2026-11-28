@@ -4,7 +4,7 @@
 #include <cmath>
 #include <algorithm>
 namespace vc {
-inline constexpr int firstAdvanced=30,lastAdvanced=static_cast<int>(BlockType::FeedbackOvertone),advancedCapacity=24;
+inline constexpr int firstAdvanced=30,lastAdvanced=static_cast<int>(BlockType::SympatheticStrings),advancedCapacity=24;
 inline constexpr bool isAdvanced(int type) noexcept {return type>=firstAdvanced&&type<=lastAdvanced;}
 struct AdvancedControl {const char* id;const char* label;float low,high,initial;bool toggle;float step=0.f;};
 struct AdvancedDefinition {const char* name;int count;std::array<AdvancedControl,advancedCapacity> controls;};
@@ -296,6 +296,13 @@ inline constexpr std::array<AdvancedDefinition,lastAdvanced-firstAdvanced+1> adv
   {"foRise","RISE (ms)",20.f,2000.f,320.f,false},
   {"foRelease","RELEASE (ms)",40.f,900.f,210.f,false},
   {"foAmount","AMOUNT",0.f,1.f,.5f,false},
+ }}},
+ {"Sympathetic Strings",5,{{
+  {"ssRoot","ROOT (MIDI NOTE)",36.f,72.f,45.f,false,1.f},
+  {"ssMinor","MINOR TRIAD",0.f,1.f,1.f,true},
+  {"ssDecay","DECAY (s)",.2f,3.f,1.5f,false},
+  {"ssDamping","HIGH DAMPING",0.f,1.f,.35f,false},
+  {"ssMix","MIX",0.f,1.f,.3f,false},
  }}},
 }};
 using AdvancedValues=std::array<float,advancedCapacity>;
