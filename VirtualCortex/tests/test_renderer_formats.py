@@ -152,3 +152,15 @@ octave=routed_wav('octave-fuzz',fuzz_grid+'advanced 0 0 ofOctave 1\n')
 plain_fuzz=routed_wav('fuzz',fuzz_grid+'advanced 0 0 ofOctave 0\n')
 assert octave!=plain_fuzz and octave!=payload and plain_fuzz!=payload
 print('WAV effects passed: Auto Swell dry mix and Octave Fuzz blend respond in named grid slots')
+
+adt_grid=one_slot_grid('Stereo ADT')+'advanced 0 0 adtDelay 12\nadvanced 0 0 adtDrift 0\n'
+adt=routed_wav('stereo-adt',adt_grid+'advanced 0 0 adtMix 1\n')
+adt_left=struct.unpack(f'<{len(signals)}f',adt)[::2]
+first_wet=next(i for i,sample in enumerate(adt_left) if abs(sample)>1e-5)
+assert first_wet==100+576
+assert routed_wav('stereo-adt-dry',adt_grid+'advanced 0 0 adtMix 0\n')==payload
+
+tamer_grid=one_slot_grid('High Band Tamer')+'advanced 0 0 hbtThreshold -54\n'
+assert routed_wav('high-band-tamer',tamer_grid+'advanced 0 0 hbtMaxCut 18\n')!=payload
+assert routed_wav('high-band-tamer-dry',tamer_grid+'advanced 0 0 hbtMaxCut 0\n')==payload
+print('WAV effects passed: ADT starts at the requested delay and Tamer amount controls high-band cut')

@@ -83,6 +83,8 @@ juce::Colour CortexBlockButton::colourFor(int type){
    case vc::BlockType::AmpTightHighGain:return juce::Colour(0xfffb647e);
    case vc::BlockType::AutoSwell:return juce::Colour(0xff8bd8c7);
    case vc::BlockType::OctaveFuzz:return juce::Colour(0xfff18bb2);
+   case vc::BlockType::StereoADT:return juce::Colour(0xffb4a1ee);
+   case vc::BlockType::HighBandTamer:return juce::Colour(0xffe5ae72);
    default:break;
   }
  }
@@ -107,6 +109,8 @@ void CortexBlockButton::drawIcon(juce::Graphics& g,juce::Rectangle<float> r,int 
   case vc::BlockType::AmpAmericanClean:case vc::BlockType::AmpTightHighGain:type=2;break;
   case vc::BlockType::AutoSwell:type=18;break;
   case vc::BlockType::OctaveFuzz:type=10;break;
+  case vc::BlockType::StereoADT:type=11;break;
+  case vc::BlockType::HighBandTamer:type=4;break;
   default:break;
  }
  g.setColour(colour);const auto cx=r.getCentreX(),cy=r.getCentreY();const auto u=r.getWidth()/24.f;

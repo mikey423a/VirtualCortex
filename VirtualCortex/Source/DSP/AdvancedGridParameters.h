@@ -4,7 +4,7 @@
 #include <cmath>
 #include <algorithm>
 namespace vc {
-inline constexpr int firstAdvanced=30,lastAdvanced=static_cast<int>(BlockType::OctaveFuzz),advancedCapacity=24;
+inline constexpr int firstAdvanced=30,lastAdvanced=static_cast<int>(BlockType::HighBandTamer),advancedCapacity=24;
 inline constexpr bool isAdvanced(int type) noexcept {return type>=firstAdvanced&&type<=lastAdvanced;}
 struct AdvancedControl {const char* id;const char* label;float low,high,initial;bool toggle;};
 struct AdvancedDefinition {const char* name;int count;std::array<AdvancedControl,advancedCapacity> controls;};
@@ -263,6 +263,22 @@ inline constexpr std::array<AdvancedDefinition,lastAdvanced-firstAdvanced+1> adv
   {"ofOctave","OCTAVE BLEND",0.f,1.f,.7f,false},
   {"ofTone","TONE (Hz)",650.f,10000.f,4200.f,false},
   {"ofOutput","OUTPUT (dB)",-24.f,6.f,-5.f,false},
+ }}},
+ {"Stereo ADT",6,{{
+  {"adtDelay","DOUBLING DELAY (ms)",5.f,35.f,16.f,false},
+  {"adtOffset","RIGHT OFFSET (ms)",0.f,14.f,9.f,false},
+  {"adtDrift","DRIFT (ms)",0.f,1.5f,.45f,false},
+  {"adtRate","DRIFT RATE (Hz)",.05f,4.f,.55f,false},
+  {"adtTone","WET TONE (Hz)",1500.f,15000.f,6500.f,false},
+  {"adtMix","MIX",0.f,1.f,.25f,false},
+ }}},
+ {"High Band Tamer",6,{{
+  {"hbtFrequency","CORNER (Hz)",900.f,9500.f,3200.f,false},
+  {"hbtThreshold","THRESHOLD (dB)",-54.f,-6.f,-26.f,false},
+  {"hbtMaxCut","MAX CUT (dB)",0.f,18.f,9.f,false},
+  {"hbtAttack","ATTACK (ms)",.5f,50.f,3.f,false},
+  {"hbtRelease","RELEASE (ms)",10.f,500.f,80.f,false},
+  {"hbtMix","MIX",0.f,1.f,1.f,false},
  }}},
 }};
 using AdvancedValues=std::array<float,advancedCapacity>;

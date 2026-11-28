@@ -626,6 +626,103 @@ static void checkOctaveFuzz(double rate){
           <<", dark tone change "<<20.*std::log10(dark[2]/octave[2])<<" dB\n";
 }
 
+static void checkStereoADT(double rate){
+ AdvancedGridEffect effect(static_cast<int>(BlockType::StereoADT));
+ effect.prepare(rate);
+ auto settings=advancedDefaults(effect.kind());
+ settings[2]=0.f;
+ settings[5]=1.f;
+ effect.configure(settings);
+ std::array<int,2> first{-1,-1};
+ for(int i=0;i<static_cast<int>(rate*.05);++i){
+  const float input=i==0?.5f:0.f;
+  const auto frame=effect.process(input,input);
+  for(int ch=0;ch<2;++ch)
+   if(first[ch]<0&&frame[ch]>0.f)first[ch]=i;
+ }
+ check(std::abs(first[0]-rate*.016)<=1.&&std::abs(first[1]-rate*.025)<=1.,
+       "ADT did not apply the separate left and right delay times");
+
+ effect.prepare(rate);
+ settings[1]=0.f;
+ effect.configure(settings);
+ for(int i=0;i<static_cast<int>(rate*.04);++i)
+  effect.process(.22f*std::sin(.1f*i),.22f*std::sin(.1f*i));
+ settings[2]=.8f;
+ effect.configure(settings);
+ double driftDifference=0.;
+ for(int i=0;i<static_cast<int>(rate*.14);++i){
+  const float input=.22f*std::sin(.1f*i);
+  const auto frame=effect.process(input,input);
+  driftDifference+=std::abs(frame[0]-frame[1]);
+ }
+ check(driftDifference>rate*.002,"ADT Drift did not move the two wet taps independently");
+
+ effect.prepare(rate);
+ settings[0]=35.f;
+ settings[1]=14.f;
+ settings[2]=1.5f;
+ effect.configure(settings);
+ double stereoDifference=0.;
+ for(int i=0;i<static_cast<int>(rate*.4);++i){
+  const float input=.23f*static_cast<float>(std::sin(2.*timefx::pi*249.*i/rate));
+  const auto frame=effect.process(input,input);
+  check(std::isfinite(frame[0])&&std::isfinite(frame[1]),"ADT maximum delay produced a non-finite sample");
+  if(i>=rate*.08)stereoDifference+=std::abs(frame[0]-frame[1]);
+ }
+ check(stereoDifference>rate*.01,"ADT did not widen a duplicated input");
+ for(int i=0;i<static_cast<int>(rate*.09);++i)effect.process(.1f,0.f);
+ check(effect.process(.1f,0.f)[1]==0.f,"ADT crossed into the silent channel");
+ settings[5]=0.f;
+ effect.configure(settings);
+ effect.prepare(rate);
+ check(effect.process(.23f,-.11f)==std::array<float,2>{.23f,-.11f},"ADT dry signal acquired latency");
+ std::cout<<rate<<" Hz ADT: first wet frames "<<first[0]<<", "<<first[1]<<'\n';
+}
+
+static void checkHighBandTamer(double rate){
+ AdvancedGridEffect effect(static_cast<int>(BlockType::HighBandTamer));
+ effect.prepare(rate);
+ const auto tone=[](double rate,int i,double frequency,float amplitude){
+  return amplitude*static_cast<float>(std::sin(2.*timefx::pi*frequency*i/rate));
+ };
+ double lows=0.,highs=0.,dryLow=0.,dryHigh=0.;
+ for(int i=0;i<static_cast<int>(rate*.34);++i){
+  const float left=tone(rate,i,180.,.23f),right=tone(rate,i,7100.,.41f);
+  const auto frame=effect.process(left,right);
+  if(i>rate*.16){
+   lows+=frame[0]*frame[0];highs+=frame[1]*frame[1];
+   dryLow+=left*left;dryHigh+=right*right;
+  }
+ }
+ check(lows>dryLow*.98&&highs<dryHigh*.65,"Tamer failed to preserve the lows while reducing bright peaks");
+
+ // Following a loud burst, the detector keeps reducing a soft probe
+ // until the stored envelope releases back below threshold.
+ double early=0.,earlyDry=0.;
+ for(int i=0;i<static_cast<int>(rate*.54);++i){
+  const float right=tone(rate,i,7100.,.019f);
+  const auto frame=effect.process(0.f,right);
+  if(i<rate*.01){early+=frame[1]*frame[1];earlyDry+=right*right;}
+  if(i>rate*.52)check(frame[1]==right,"Tamer kept cutting a sub-threshold signal after release");
+ }
+ check(early<earlyDry*.8,"Tamer released immediately after a loud peak");
+
+ effect.prepare(rate);
+ for(int i=0;i<static_cast<int>(rate*.18);++i){
+  const float left=tone(rate,i,7100.,.42f);
+  const auto frame=effect.process(left,left*.25f);
+  check(std::abs(frame[0]*.25f-frame[1])<.000001f,"The high band detector was not stereo-linked");
+ }
+ auto settings=advancedDefaults(effect.kind());
+ settings[5]=0.f;
+ effect.configure(settings);
+ effect.prepare(rate);
+ check(effect.process(.37f,-.29f)==std::array<float,2>{.37f,-.29f},"Tamer at zero mix was not dry");
+ std::cout<<rate<<" Hz high band tamer: low change "<<10.*std::log10(lows/dryLow)
+          <<" dB, high change "<<10.*std::log10(highs/dryHigh)<<" dB\n";
+}
+
 int main(){try{
  checkAdvancedEditorPages();
  checkTapeDriveBinding();
@@ -650,6 +747,8 @@ int main(){try{
   GridBytes bytes=encodeGrid(g);SignalGrid decoded;check(decodeGrid(bytes,decoded)&&(int)decoded.get(0,7)->type==type,"Advanced type not serializable");
  }
  for(double rate:{44100.,48000.,96000.}){
+  checkStereoADT(rate);
+  checkHighBandTamer(rate);
   checkAutoSwell(rate);
   checkOctaveFuzz(rate);
   checkGridTailDetail(rate);

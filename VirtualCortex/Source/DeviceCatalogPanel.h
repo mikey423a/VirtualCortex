@@ -98,6 +98,8 @@ private:
    case vc::BlockType::AmpTightHighGain:info+="\nOriginal cascaded amp with Tight and Sag controls. Pair with a Cabinet block or IR.";break;
    case vc::BlockType::AutoSwell:info+="\nStereo-linked fade-in triggered by picking. Put it before delays and reverbs.";break;
    case vc::BlockType::OctaveFuzz:info+="\nDrive with a blendable upper-octave overtone. Start with single-note playing ahead of the amp.";break;
+   case vc::BlockType::StereoADT:info+="\nArtificial double tracking with independent short delay taps and gentle drift. Use after the cabinet.";break;
+   case vc::BlockType::HighBandTamer:info+="\nStereo-linked dynamic treble cut for bright peaks and hard pick attacks.";break;
    default:break;
   }
   if(e->implementationType==28||e->implementationType==29)info+="\nPlacement: global input processor.\n";
