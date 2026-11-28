@@ -100,6 +100,8 @@ private:
    case vc::BlockType::OctaveFuzz:info+="\nDrive with a blendable upper-octave overtone. Start with single-note playing ahead of the amp.";break;
    case vc::BlockType::StereoADT:info+="\nArtificial double tracking with independent short delay taps and gentle drift. Use after the cabinet.";break;
    case vc::BlockType::HighBandTamer:info+="\nStereo-linked dynamic treble cut for bright peaks and hard pick attacks.";break;
+   case vc::BlockType::GlitchRepeat:info+="\nTempo-synced stutters, gated chops and alternating reverse slices.";break;
+   case vc::BlockType::FeedbackOvertone:info+="\nFades in a harmonic of a sustained single note. Place before heavy distortion for clearer tracking.";break;
    default:break;
   }
   if(e->implementationType==28||e->implementationType==29)info+="\nPlacement: global input processor.\n";

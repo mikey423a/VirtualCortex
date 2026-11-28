@@ -4,9 +4,9 @@
 #include <cmath>
 #include <algorithm>
 namespace vc {
-inline constexpr int firstAdvanced=30,lastAdvanced=static_cast<int>(BlockType::HighBandTamer),advancedCapacity=24;
+inline constexpr int firstAdvanced=30,lastAdvanced=static_cast<int>(BlockType::FeedbackOvertone),advancedCapacity=24;
 inline constexpr bool isAdvanced(int type) noexcept {return type>=firstAdvanced&&type<=lastAdvanced;}
-struct AdvancedControl {const char* id;const char* label;float low,high,initial;bool toggle;};
+struct AdvancedControl {const char* id;const char* label;float low,high,initial;bool toggle;float step=0.f;};
 struct AdvancedDefinition {const char* name;int count;std::array<AdvancedControl,advancedCapacity> controls;};
 inline constexpr std::array<AdvancedDefinition,lastAdvanced-firstAdvanced+1> advancedDefinitions{{
  {"Grid Stereo Delay",22,{{
@@ -279,6 +279,23 @@ inline constexpr std::array<AdvancedDefinition,lastAdvanced-firstAdvanced+1> adv
   {"hbtAttack","ATTACK (ms)",.5f,50.f,3.f,false},
   {"hbtRelease","RELEASE (ms)",10.f,500.f,80.f,false},
   {"hbtMix","MIX",0.f,1.f,1.f,false},
+ }}},
+ {"Glitch Repeat",8,{{
+  {"grStep","MANUAL STEP (ms)",20.f,600.f,125.f,false},
+  {"grBpm","FALLBACK BPM",20.f,300.f,120.f,false},
+  {"grBeats","BEATS PER STEP",.125f,.5f,.25f,false},
+  {"grSync","TEMPO SYNC",0.f,1.f,1.f,true},
+  {"grBursts","BURSTS PER STEP",1.f,8.f,4.f,false,1.f},
+  {"grGate","GATE LENGTH",.25f,1.f,.75f,false},
+  {"grReverse","ALTERNATE REVERSE",0.f,1.f,0.f,true},
+  {"grMix","MIX",0.f,1.f,.65f,false},
+ }}},
+ {"Feedback Overtone",5,{{
+  {"foSensitivity","THRESHOLD (dB)",-60.f,-20.f,-42.f,false},
+  {"foHarmonic","HARMONIC",1.f,5.f,2.f,false,1.f},
+  {"foRise","RISE (ms)",20.f,2000.f,320.f,false},
+  {"foRelease","RELEASE (ms)",40.f,900.f,210.f,false},
+  {"foAmount","AMOUNT",0.f,1.f,.5f,false},
  }}},
 }};
 using AdvancedValues=std::array<float,advancedCapacity>;

@@ -5,7 +5,7 @@
 
 namespace vc {
 // Portable, allocation-free routing *model*. used by the live and offline engines.
-enum class BlockType : std::uint8_t { Empty, Gate, Amp, Cabinet, EQ, Delay, Reverb, Tremolo, Compressor, Overdrive, Distortion, Chorus, Flanger, Phaser, Wah, BitCrusher, Vibrato, RingModulator, Gain, LowHighCut, ToneEQ, RoomReverb, GridStereoDelay=30, GridStereoReverb=31, GridFourHeadEcho=32, GridChasePitchDelay=33, GridLayerLoom=34, GridPrismSynth=35, GridOttocrush=36, BassParallelDrive=37, StereoWidth=38, StereoLinkedCompressor=39, HarmonicTremolo=40, SpringReverb=41, StereoPlateReverb=42, ShimmerReverb=43, RotarySpeaker=44, ReverseDelay=45, TapeEcho=46, PolyphonicPitchShift=47, AmpAmericanClean=48, AmpTightHighGain=49, AutoSwell=50, OctaveFuzz=51, StereoADT=52, HighBandTamer=53 };
+enum class BlockType : std::uint8_t { Empty, Gate, Amp, Cabinet, EQ, Delay, Reverb, Tremolo, Compressor, Overdrive, Distortion, Chorus, Flanger, Phaser, Wah, BitCrusher, Vibrato, RingModulator, Gain, LowHighCut, ToneEQ, RoomReverb, GridStereoDelay=30, GridStereoReverb=31, GridFourHeadEcho=32, GridChasePitchDelay=33, GridLayerLoom=34, GridPrismSynth=35, GridOttocrush=36, BassParallelDrive=37, StereoWidth=38, StereoLinkedCompressor=39, HarmonicTremolo=40, SpringReverb=41, StereoPlateReverb=42, ShimmerReverb=43, RotarySpeaker=44, ReverseDelay=45, TapeEcho=46, PolyphonicPitchShift=47, AmpAmericanClean=48, AmpTightHighGain=49, AutoSwell=50, OctaveFuzz=51, StereoADT=52, HighBandTamer=53, GlitchRepeat=54, FeedbackOvertone=55 };
 struct BlockSlot { BlockType type = BlockType::Empty; bool enabled = true; };
 class SignalGrid {
 public:
@@ -29,7 +29,7 @@ public:
  }
  const Grid& snapshot() const noexcept { return slots_; }
  static constexpr bool valid(std::size_t row, std::size_t col) noexcept { return row < rows && col < columns; }
- static constexpr bool validType(BlockType type) noexcept { return static_cast<unsigned>(type) <= static_cast<unsigned>(BlockType::RoomReverb) || (static_cast<unsigned>(type)>=30 && static_cast<unsigned>(type)<=static_cast<unsigned>(BlockType::HighBandTamer)); }
+ static constexpr bool validType(BlockType type) noexcept { return static_cast<unsigned>(type) <= static_cast<unsigned>(BlockType::RoomReverb) || (static_cast<unsigned>(type)>=30 && static_cast<unsigned>(type)<=static_cast<unsigned>(BlockType::FeedbackOvertone)); }
 private:
  Grid slots_{};
 };

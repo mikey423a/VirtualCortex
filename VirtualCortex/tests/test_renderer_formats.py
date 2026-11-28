@@ -164,3 +164,15 @@ tamer_grid=one_slot_grid('High Band Tamer')+'advanced 0 0 hbtThreshold -54\n'
 assert routed_wav('high-band-tamer',tamer_grid+'advanced 0 0 hbtMaxCut 18\n')!=payload
 assert routed_wav('high-band-tamer-dry',tamer_grid+'advanced 0 0 hbtMaxCut 0\n')==payload
 print('WAV effects passed: ADT starts at the requested delay and Tamer amount controls high-band cut')
+
+glitch_grid=(one_slot_grid('Glitch Repeat')+
+             'advanced 0 0 grBeats 0.25\nadvanced 0 0 grBursts 4\nadvanced 0 0 grMix 1\n')
+glitch=routed_wav('glitch-synced','tempo 150\n'+glitch_grid+'advanced 0 0 grSync 1\n')
+assert glitch==routed_wav('glitch-manual',glitch_grid+'advanced 0 0 grSync 0\nadvanced 0 0 grStep 100\n')
+assert glitch!=payload and glitch!=routed_wav('glitch-reverse','tempo 150\n'+glitch_grid+'advanced 0 0 grReverse 1\n')
+overtone_grid=one_slot_grid('Feedback Overtone')+'advanced 0 0 foRise 20\n'
+with_overtone=routed_wav('feedback-overtone',overtone_grid+'advanced 0 0 foAmount 1\n')
+overtone_right=struct.unpack(f'<{len(signals)}f',with_overtone)[1::2]
+assert max(map(abs,overtone_right[3200:5100]))>.002
+assert routed_wav('feedback-dry',overtone_grid+'advanced 0 0 foAmount 0\n')==payload
+print('WAV effects passed: Glitch clock and reverse binding, overtone release and dry mode')

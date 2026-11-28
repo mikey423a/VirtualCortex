@@ -723,6 +723,99 @@ static void checkHighBandTamer(double rate){
           <<" dB, high change "<<10.*std::log10(highs/dryHigh)<<" dB\n";
 }
 
+static void checkGlitchRepeat(double rate){
+ AdvancedGridEffect effect(static_cast<int>(BlockType::GlitchRepeat));
+ effect.prepare(rate);
+ auto controls=advancedDefaults(effect.kind());
+ controls[1]=120.f;
+ controls[2]=.25f;
+ controls[4]=4.f;
+ controls[5]=.75f;
+ controls[6]=1.f;
+ controls[7]=1.f;
+ effect.configure(controls,150.f);
+ const auto step=timefx::frames(rate,.100);
+ const auto burst=step/4;
+ const auto input=[](std::size_t index,std::size_t length){
+  return .15f+.5f*static_cast<float>(index)/static_cast<float>(length);
+ };
+ for(std::size_t i=0;i<step;++i)
+  check(effect.process(input(i,burst),0.f)[1]==0.f,"Glitch history crossed channels");
+ const auto middle=burst/3;
+ for(std::size_t i=0;i<step;++i){
+  const auto frame=effect.process(0.f,0.f);
+  check(frame[1]==0.f&&std::isfinite(frame[0]),"Glitch repeat leaked channels or became nonfinite");
+  if(i==burst+middle)
+   check(std::abs(frame[0]-input(burst-1-middle,burst))<.002f,"Alternate burst did not reverse the slice");
+  if(i==2*burst+middle)
+   check(std::abs(frame[0]-input(middle,burst))<.002f,"Third burst did not replay the initial slice");
+  if(i==burst*7/8)check(frame[0]==0.f,"Glitch gate passed audio after its duty cycle");
+ }
+ for(std::size_t i=0;i<step;++i)
+  check(effect.process(0.f,0.f)==std::array<float,2>{},"Glitch fed back into its capture history");
+
+ // Shortening the clock mid-step must finish the current step before
+ // using the new capture length. Exercise the largest supported history.
+ effect.prepare(rate);
+ controls[2]=.5f;
+ controls[4]=8.f;
+ effect.configure(controls,20.f);
+ for(std::size_t i=0;i<timefx::frames(rate,3.05);++i){
+  if(i==timefx::frames(rate,2.05))effect.configure(controls,300.f);
+  const auto frame=effect.process(.2f,-.2f);
+  check(std::isfinite(frame[0])&&frame[0]==-frame[1],"Glitch clock change corrupted the stereo history");
+ }
+ effect.prepare(rate);
+ check(effect.process(0.f,0.f)==std::array<float,2>{},"Glitch restart retained audio");
+ std::cout<<rate<<" Hz glitch: 150 BPM step "<<step<<" frames, four gated bursts\n";
+}
+
+static void checkFeedbackOvertone(double rate){
+ AdvancedGridEffect effect(static_cast<int>(BlockType::FeedbackOvertone));
+ effect.prepare(rate);
+ auto controls=advancedDefaults(effect.kind());
+ controls[2]=120.f;
+ controls[3]=90.f;
+ controls[4]=.8f;
+ effect.configure(controls);
+ auto measure=[&](float harmonic){
+  controls[1]=harmonic;
+  effect.configure(controls);
+  effect.prepare(rate);
+  double early=0.,late=0.,onSine=0.,onCosine=0.,offSine=0.,offCosine=0.;
+  for(int i=0;i<static_cast<int>(rate*.72);++i){
+   const double phase=2.*timefx::pi*220.*i/rate;
+   const float source=.22f*static_cast<float>(std::sin(phase));
+   const auto frame=effect.process(source,0.f);
+   const double wet=frame[0]-source;
+   check(std::isfinite(frame[0])&&frame[1]==0.f,"Overtone output leaked to a silent channel");
+   if(i<rate*.10)early+=wet*wet;
+   if(i>=rate*.50){
+    late+=wet*wet;
+    onSine+=wet*std::sin(phase*harmonic);onCosine+=wet*std::cos(phase*harmonic);
+    offSine+=wet*std::sin(phase*(5.f-harmonic));offCosine+=wet*std::cos(phase*(5.f-harmonic));
+   }
+  }
+  check(late>rate*.001&&early<late*.15,"The overtone did not bloom on a sustained note");
+  check(std::hypot(onSine,onCosine)>20.*std::hypot(offSine,offCosine),
+        "Harmonic control did not select the requested pitch");
+ };
+ measure(2.f);
+ measure(3.f);
+ double releaseEnergy=0.;
+ for(int i=0;i<static_cast<int>(rate*1.7);++i){
+  const auto frame=effect.process(0.f,0.f);
+  if(i<rate*.1)releaseEnergy+=frame[0]*frame[0];
+  if(i>rate*1.65)check(std::abs(frame[0])<.000001f,"Overtone continued after its release");
+ }
+ check(releaseEnergy>rate*.0001,"The overtone vanished immediately instead of releasing");
+ controls[4]=0.f;
+ effect.configure(controls);
+ effect.prepare(rate);
+ check(effect.process(.22f,-.15f)==std::array<float,2>{.22f,-.15f},"Zero amount altered the dry path");
+ std::cout<<rate<<" Hz overtone: 440 and 660 Hz tracked from 220 Hz, followed by bounded release\n";
+}
+
 int main(){try{
  checkAdvancedEditorPages();
  checkTapeDriveBinding();
@@ -747,6 +840,8 @@ int main(){try{
   GridBytes bytes=encodeGrid(g);SignalGrid decoded;check(decodeGrid(bytes,decoded)&&(int)decoded.get(0,7)->type==type,"Advanced type not serializable");
  }
  for(double rate:{44100.,48000.,96000.}){
+  checkGlitchRepeat(rate);
+  checkFeedbackOvertone(rate);
   checkStereoADT(rate);
   checkHighBandTamer(rate);
   checkAutoSwell(rate);

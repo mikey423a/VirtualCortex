@@ -21,6 +21,8 @@
 #include "OctaveFuzz.h"
 #include "StereoADT.h"
 #include "HighBandTamer.h"
+#include "GlitchRepeat.h"
+#include "FeedbackOvertone.h"
 #include <memory>
 namespace vc {
 // One independently owned effect per slot. Construction/prepare/destruction are
@@ -48,6 +50,8 @@ public:
    case 51:octaveFuzz=std::make_unique<OctaveFuzz>();break;
    case 52:stereoADT=std::make_unique<StereoADT>();break;
    case 53:highBandTamer=std::make_unique<HighBandTamer>();break;
+   case 54:glitchRepeat=std::make_unique<GlitchRepeat>();break;
+   case 55:feedbackOvertone=std::make_unique<FeedbackOvertone>();break;
   }
  }
  int kind()const noexcept{return type;}
@@ -62,6 +66,8 @@ public:
   if(octaveFuzz)octaveFuzz->prepare(rate);
   if(stereoADT)stereoADT->prepare(rate);
   if(highBandTamer)highBandTamer->prepare(rate);
+  if(glitchRepeat)glitchRepeat->prepare(rate);
+  if(feedbackOvertone)feedbackOvertone->prepare(rate);
  }
  void configure(const AdvancedValues& v,float hostTempo=0) noexcept {
   values=v;auto tempo=[&](int i){return hostTempo>0?hostTempo:v[i];};
@@ -106,6 +112,9 @@ public:
    case 51:octaveFuzz->configure(v[0],v[1],v[2],v[3]);break;
    case 52:stereoADT->configure(v[0],v[1],v[2],v[3],v[4],v[5]);break;
    case 53:highBandTamer->configure(v[0],v[1],v[2],v[3],v[4],v[5]);break;
+   case 54:glitchRepeat->configure(sequenceStepMilliseconds(v[0],tempo(1),v[2],v[3]>.5f),
+                                   v[4],v[5],v[6]>.5f,v[7]);break;
+   case 55:feedbackOvertone->configure(v[0],v[1],v[2],v[3],v[4]);break;
   }
  }
  std::array<float,2> process(float l,float r,bool stereo=true) noexcept {
@@ -129,6 +138,8 @@ public:
   if(octaveFuzz)return octaveFuzz->process(l,r);
   if(stereoADT)return stereoADT->process(l,r);
   if(highBandTamer)return highBandTamer->process(l,r);
+  if(glitchRepeat)return glitchRepeat->process(l,r);
+  if(feedbackOvertone)return feedbackOvertone->process(l,r);
   return {l,r};
  }
  void command(unsigned bits)noexcept {if(loop)loop->command(bits);}
@@ -153,5 +164,7 @@ private:
  std::unique_ptr<OctaveFuzz> octaveFuzz;
  std::unique_ptr<StereoADT> stereoADT;
  std::unique_ptr<HighBandTamer> highBandTamer;
+ std::unique_ptr<GlitchRepeat> glitchRepeat;
+ std::unique_ptr<FeedbackOvertone> feedbackOvertone;
 };
 }

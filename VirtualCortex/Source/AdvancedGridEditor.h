@@ -70,8 +70,8 @@ private:
    const auto id="advanced-"+juce::String(c.id);
    sliders[i].setComponentID(id);
    toggles[i].setComponentID(id);
-   sliders[i].setRange(c.low,c.high,0);
-   sliders[i].setNumDecimalPlacesToDisplay((c.high-c.low)>100?1:3);
+   sliders[i].setRange(c.low,c.high,c.step);
+   sliders[i].setNumDecimalPlacesToDisplay(c.step>=1.f?0:(c.high-c.low)>100?1:3);
    sliders[i].setDoubleClickReturnValue(true,c.initial);
    toggles[i].setButtonText("ON");
    const bool pitchDelay=type==static_cast<int>(vc::BlockType::PolyphonicPitchShift)&&currentPage.indices[i]==2;

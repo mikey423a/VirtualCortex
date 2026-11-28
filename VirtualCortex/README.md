@@ -18,6 +18,8 @@ Find both blocks under **Catalog → Playable Only**. Put Auto Swell before dela
 
 **Stereo ADT** adds a short, drifting double after the cabinet. **High Band Tamer** softens bright peaks when the upper band exceeds its threshold. Both are available in the grid. See the [controls and verification notes](../validation/ADT-AND-HIGH-BAND-6.56.md).
 
+**Glitch Repeat** slices the previous step into tempo-synced stutters, gated chops or alternating forward and reverse bursts. **Feedback Overtone** adds a gradually rising harmonic to held single notes. See the [controls and verification notes](../validation/GLITCH-AND-OVERTONE-6.56.md).
+
 ## Advanced effects in the offline WAV renderer (6.55 candidate)
 
 Use the exact grid device name in quotes. The optional `advanced` line sets a control by ID in native units. Switches take `0` or `1`. The renderer uses the effect defaults for omitted controls.
