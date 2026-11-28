@@ -4,7 +4,7 @@
 #include <cmath>
 #include <algorithm>
 namespace vc {
-inline constexpr int firstAdvanced=30,lastAdvanced=static_cast<int>(BlockType::SpectralGlitch),advancedCapacity=24;
+inline constexpr int firstAdvanced=30,lastAdvanced=static_cast<int>(BlockType::ChordalResonator),advancedCapacity=24;
 inline constexpr bool isAdvanced(int type) noexcept {return type>=firstAdvanced&&type<=lastAdvanced;}
 struct AdvancedControl {const char* id;const char* label;float low,high,initial;bool toggle;float step=0.f;};
 struct AdvancedDefinition {const char* name;int count;std::array<AdvancedControl,advancedCapacity> controls;};
@@ -315,6 +315,20 @@ inline constexpr std::array<AdvancedDefinition,lastAdvanced-firstAdvanced+1> adv
   {"sgGate","GATE LENGTH",.25f,1.f,.65f,false},
   {"sgReverse","ALTERNATE REVERSE",0.f,1.f,0.f,true},
   {"sgMix","MIX",0.f,1.f,.8f,false},
+ }}},
+ {"Chordal Resonator",12,{{
+  {"crMaterial","0 STRING / 1 TUBE / 2 BAR",0.f,2.f,0.f,false,1.f},
+  {"crDecay","DECAY (s)",.15f,3.f,1.6f,false},
+  {"crDamp","HIGH DAMPING",0.f,1.f,.3f,false},
+  {"crStrike","STRIKE POSITION",.05f,.95f,.28f,false},
+  {"crPick","PICK SENSITIVITY",0.f,2.f,.85f,false},
+  {"crMix","MIX",0.f,1.f,.35f,false},
+  {"crNote1","VOICE 1 (MIDI NOTE)",24.f,96.f,40.f,false,1.f},
+  {"crNote2","VOICE 2 (MIDI NOTE)",24.f,96.f,47.f,false,1.f},
+  {"crNote3","VOICE 3 (MIDI NOTE)",24.f,96.f,50.f,false,1.f},
+  {"crNote4","VOICE 4 (MIDI NOTE)",24.f,96.f,54.f,false,1.f},
+  {"crNote5","VOICE 5 (MIDI NOTE)",24.f,96.f,59.f,false,1.f},
+  {"crNote6","VOICE 6 (MIDI NOTE)",24.f,96.f,64.f,false,1.f},
  }}},
 }};
 using AdvancedValues=std::array<float,advancedCapacity>;

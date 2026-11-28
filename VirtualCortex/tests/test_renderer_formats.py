@@ -190,3 +190,13 @@ assert wet!=payload
 assert wet==routed_wav('spectral-manual',spectral+'advanced 0 0 sgSync 0\nadvanced 0 0 sgStep 100\n')
 assert wet!=routed_wav('spectral-reverse','tempo 150\n'+spectral+'advanced 0 0 sgReverse 1\n')
 assert payload==routed_wav('spectral-dry',spectral+'advanced 0 0 sgMix 0\n')
+
+chord=one_slot_grid('Chordal Resonator')
+renders=[routed_wav('chord-'+str(mode),chord+f'advanced 0 0 crMaterial {mode}\n') for mode in range(3)]
+assert len(set(renders))==3 and payload not in renders
+assert routed_wav('chord-dry',chord+'advanced 0 0 crMix 0\n')==payload
+for index in range(1,7):
+    assert routed_wav('chord-tuning-'+str(index),chord+f'advanced 0 0 crNote{index} 75\n')!=renders[0]
+for control,value in [('crPick',0),('crStrike',.08),('crDamp',1),('crDecay',.18)]:
+    assert routed_wav(control,chord+f'advanced 0 0 {control} {value}\n')!=renders[0]
+print('Chordal Resonator passed: materials, six voice tunings, excitation, strike, damping, decay and dry mix')

@@ -6,6 +6,10 @@ The existing workflow builds standalone EXE/VST3 with MSVC on Windows Server 202
 
 Current fullscreen uses the full display width at 2560x1440; controls preserve rounded-square blocks and circular knobs. F11 toggles standalone fullscreen and Esc restores windowed mode. See current routing notes for limitations. The historical notes below describe earlier versions and do not supersede the current status.
 
+## Chordal Resonator (6.56 candidate)
+
+Pick or sustain notes to excite six tunable voices in String, Tube or Bar mode. See [voicing suggestions and validation](../validation/CHORDAL-RESONATOR-6.56.md).
+
 ## Spectral Glitch (6.56 candidate)
 
 Stutter a selected band of the guitar signal with **Spectral Glitch**. See [controls and local measurements](../validation/SPECTRAL-GLITCH-6.56.md).

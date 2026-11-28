@@ -770,6 +770,35 @@ static void checkGlitchRepeat(double rate){
  std::cout<<rate<<" Hz glitch: 150 BPM step "<<step<<" frames, four gated bursts\n";
 }
 
+static void checkChordalResonator(double rate){
+ AdvancedGridEffect effect(static_cast<int>(BlockType::ChordalResonator));
+ auto p=advancedDefaults(effect.kind());
+ p[1]=1.5f;p[2]=0.f;p[5]=1.f;
+ std::fill(p.begin()+6,p.begin()+12,57.f);
+ const double targets[]={440.,1100.,220.*2.756};
+ for(int material=0;material<3;++material){
+  p[0]=float(material);effect.prepare(rate);effect.configure(p);
+  std::array<std::complex<double>,3> bins{};
+  double early=0.,late=0.;
+  for(int i=0;i<int(rate*.8);++i){
+   const auto out=effect.process(i==0?.2f:0.f,0.f);
+   check(std::isfinite(out[0])&&out[1]==0.f,"Modal tail or stereo isolation failed");
+   if(i>rate*.02&&i<rate*.22){
+    early+=out[0]*out[0];
+    for(int j=0;j<3;++j)bins[j]+=double(out[0])*std::polar(1.,-2.*timefx::pi*i*targets[j]/rate);
+   }
+   if(i>rate*.6)late+=out[0]*out[0];
+  }
+  check(early>rate*.00001 && late<early*.01,"Modal impulse decay");
+  for(int j=0;j<3;++j)if(j!=material)
+   check(std::abs(bins[material])>6.*std::abs(bins[j]),"Material partials do not match selected model");
+ }
+ p[5]=0.f;effect.prepare(rate);effect.configure(p);
+ check(effect.process(.22f,-.31f)==std::array<float,2>{.22f,-.31f},"Resonator dry identity");
+ p[5]=1.f;effect.prepare(rate);effect.configure(p);
+ check(effect.process(0.f,0.f)==std::array<float,2>{},"Resonator restart leaked old tail");
+}
+
 static void checkSpectralGlitch(double rate){
  AdvancedGridEffect effect(static_cast<int>(BlockType::SpectralGlitch));
  auto controls=advancedDefaults(effect.kind());
@@ -906,6 +935,7 @@ int main(){try{
   checkFeedbackOvertone(rate);
   checkSympatheticStrings(rate);
   checkSpectralGlitch(rate);
+  checkChordalResonator(rate);
   checkStereoADT(rate);
   checkHighBandTamer(rate);
   checkAutoSwell(rate);

@@ -86,6 +86,7 @@ juce::Colour CortexBlockButton::colourFor(int type){
    case vc::BlockType::StereoADT:return juce::Colour(0xffb4a1ee);
    case vc::BlockType::HighBandTamer:return juce::Colour(0xffe5ae72);
    case vc::BlockType::GlitchRepeat:return juce::Colour(0xff7cc7f2);
+   case vc::BlockType::ChordalResonator:return juce::Colour(0xff85d9bd);
    case vc::BlockType::SpectralGlitch:return juce::Colour(0xffb9a0fa);
    case vc::BlockType::SympatheticStrings:return juce::Colour(0xff91d4aa);
    case vc::BlockType::FeedbackOvertone:return juce::Colour(0xffdc9ade);
@@ -116,6 +117,7 @@ void CortexBlockButton::drawIcon(juce::Graphics& g,juce::Rectangle<float> r,int 
   case vc::BlockType::StereoADT:type=11;break;
   case vc::BlockType::HighBandTamer:type=4;break;
   case vc::BlockType::GlitchRepeat:type=15;break;
+  case vc::BlockType::ChordalResonator:type=5;break;
   case vc::BlockType::SpectralGlitch:type=5;break;
   case vc::BlockType::SympatheticStrings:type=5;break;
   case vc::BlockType::FeedbackOvertone:type=16;break;
