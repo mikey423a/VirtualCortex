@@ -34,7 +34,9 @@ int main(int argc,char** argv){
   if(!gridPath.empty()) {
    offline=vc::loadOfflineGridConfig(gridPath);
    const auto& config=*offline;
-   if(!engine.configure(config.grid,config.lanes))throw std::runtime_error("Invalid custom grid");
+   if(!engine.configure(config.grid,config.lanes))throw std::runtime_error("Invalid grid");
+   if(config.mode==vc::ParallelGrid::Mode::Custom&&!engine.setRowRouting(config.routing))
+    throw std::runtime_error("Invalid custom routing");
    for(std::size_t row=0;row<4;++row)for(std::size_t col=0;col<8;++col) {
     if(!engine.setSlotParameters(row,col,config.params[row][col]))throw std::runtime_error("Invalid grid parameters");
     if(!config.neuralPaths[row][col].empty()) {
@@ -59,10 +61,11 @@ int main(int argc,char** argv){
    if(!engine.setCabinetIR(0,2,ir.taps.data(),ir.taps.size())) throw std::runtime_error("Cannot install cabinet IR");
    std::cout<<"Loaded cabinet IR: "<<ir.taps.size()<<" taps ("<<ir.sourceRate<<" -> "<<ir.targetRate<<" Hz)\n";
   }
+  const auto mode=offline?offline->mode:vc::ParallelGrid::Mode::Parallel;
   constexpr std::size_t framesPerChunk=256;
   for(std::size_t offset=0;offset<w.samples.size();offset+=framesPerChunk*w.channels){
    const auto count=std::min(w.samples.size()-offset,framesPerChunk*w.channels);
-   if(!engine.process(w.samples.data()+offset,count/w.channels,w.channels))throw std::runtime_error("DSP processing failed");
+   if(!engine.process(w.samples.data()+offset,count/w.channels,w.channels,mode))throw std::runtime_error("DSP processing failed");
   }
   writeWav(argv[2],w);
   std::cout<<"Rendered "<<w.samples.size()/w.channels<<" frames at "<<w.rate<<" Hz ("<<w.channels<<" channels)\n";

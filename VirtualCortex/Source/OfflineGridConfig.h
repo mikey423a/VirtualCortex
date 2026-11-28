@@ -5,6 +5,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
@@ -14,6 +15,8 @@
 namespace vc {
 struct OfflineGridConfig {
  SignalGrid grid;
+ ParallelGrid::Mode mode=ParallelGrid::Mode::Parallel;
+ RowRouting routing;
  std::array<bool,4> lanes{{false,false,false,false}};
  std::array<std::array<SlotParameters,8>,4> params{};
  std::array<std::array<AdvancedValues,8>,4> advanced{};
@@ -46,7 +49,54 @@ inline BlockType parseBlockName(const std::string& name) {
   if(name==advancedDefinitions[type-firstAdvanced].name)return static_cast<BlockType>(type);
  throw std::runtime_error("Unknown effect: "+name);
 }
-// Text format: lane <0-3> <on|off>; slot <row> <column> <effect> <on|off>;
+inline bool readOfflineSwitch(std::istream& stream,bool& value) {
+ std::string word;
+ if(!(stream>>word)||(word!="on"&&word!="off"))return false;
+ value=word=="on";
+ return true;
+}
+
+inline bool readOfflineRoute(std::istream& stream,RowRouting& routing) {
+ std::size_t row=0;
+ std::string control;
+ if(!(stream>>row>>control)||row>=routing.rows.size())return false;
+ auto& route=routing.rows[row];
+ if(control=="from"){
+  std::size_t source=0;
+  int tap=0;
+  if(!(stream>>source>>tap)||source>=row||tap<0||tap>8)return false;
+  route.sources|=2u<<source;
+  route.sourceTaps[source]=tap;
+  return true;
+ }
+ if(control=="input"){
+  bool include=false;
+  if(!readOfflineSwitch(stream,include))return false;
+  if(include)route.sources|=1u;
+  else route.sources&=~1u;
+  return true;
+ }
+ if(control=="output")return readOfflineSwitch(stream,route.output);
+ if(control=="invert")return readOfflineSwitch(stream,route.invert);
+ if(control=="entry")return static_cast<bool>(stream>>route.entryColumn);
+ if(control=="gain")return static_cast<bool>(stream>>route.gainDb);
+ if(control=="balance")return static_cast<bool>(stream>>route.balance);
+ if(control=="channel"){
+  std::string channel;
+  if(!(stream>>channel))return false;
+  const std::array<std::string_view,4> names{"stereo","left","right","mono"};
+  const auto match=std::find(names.begin(),names.end(),channel);
+  if(match==names.end())return false;
+  route.channel=static_cast<int>(match-names.begin());
+  return true;
+ }
+ return false;
+}
+
+// Text format: routing <parallel|series|dual-mono|custom> (parallel is default).
+// Custom mixer: route <row> <control> <value>; route <row> from <earlier row> <tap>.
+// route-average <on|off> controls whether the custom mixer averages its inputs/outputs.
+// lane <0-3> <on|off>; slot <row> <column> <effect> <on|off>;
 // param <row> <column> <drive|mix|time|feedback|rate|depth> <0..1>.
 // Quote effect names with spaces. Advanced blocks accept
 // advanced <row> <column> <control ID> <native value>, including 0/1 toggles.
@@ -63,7 +113,7 @@ inline OfflineGridConfig loadOfflineGridConfig(const std::string& path) {
  };
  std::vector<AdvancedSetting> advancedSettings;
  std::string line;
- std::size_t lineNumber=0;
+ std::size_t lineNumber=0,firstRouteLine=0;
  auto fail=[&](const std::string& msg) -> void { throw std::runtime_error("Grid config line "+std::to_string(lineNumber)+": "+msg); };
  while(std::getline(in,line)) {
   ++lineNumber;
@@ -74,7 +124,19 @@ inline OfflineGridConfig loadOfflineGridConfig(const std::string& path) {
   if(!(stream>>command)) continue;
   std::size_t row=0,col=0;
   std::string arg,extra;
-  if(command=="lane") {
+  if(command=="routing"){
+   if(!(stream>>arg)||(stream>>extra))fail("expected routing parallel|series|dual-mono|custom");
+   if(arg=="parallel")result.mode=ParallelGrid::Mode::Parallel;
+   else if(arg=="series")result.mode=ParallelGrid::Mode::Series;
+   else if(arg=="dual-mono")result.mode=ParallelGrid::Mode::DualMono;
+   else if(arg=="custom")result.mode=ParallelGrid::Mode::Custom;
+   else fail("unknown routing mode: "+arg);
+  }else if(command=="route"||command=="route-average"){
+   const bool valid=command=="route"?readOfflineRoute(stream,result.routing):
+                                     readOfflineSwitch(stream,result.routing.average);
+   if(!valid||(stream>>extra)||!RowRouting::valid(result.routing))fail("invalid custom route");
+   if(firstRouteLine==0)firstRouteLine=lineNumber;
+  }else if(command=="lane") {
    if(!(stream>>row>>arg) || (stream>>extra) || row>=4 || (arg!="on"&&arg!="off")) fail("expected lane ROW on|off");
    result.lanes[row]=(arg=="on");
   } else if(command=="slot") {
@@ -106,6 +168,10 @@ inline OfflineGridConfig loadOfflineGridConfig(const std::string& path) {
   } else fail("unknown command: "+command);
  }
  if(!in.eof() && in.fail()) throw std::runtime_error("Error reading grid configuration");
+ if(firstRouteLine&&result.mode!=ParallelGrid::Mode::Custom){
+  lineNumber=firstRouteLine;
+  fail("route commands require routing custom");
+ }
  for(std::size_t r=0;r<4;++r)for(std::size_t c=0;c<8;++c)
   if(!result.neuralPaths[r][c].empty() && (result.grid.get(r,c)->type!=BlockType::Amp || !result.grid.get(r,c)->enabled))
    throw std::runtime_error("Neural model requires an enabled Amp block at row "+std::to_string(r)+" column "+std::to_string(c));

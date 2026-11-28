@@ -19,6 +19,26 @@ advanced 0 0 ppShortDelay 1
 
 Save the example as `grid.txt` and run `virtualcortex_render input.wav output.wav --grid grid.txt`. Use the `advancedDefinitions` table in [AdvancedGridParameters.h](Source/DSP/AdvancedGridParameters.h) for device names, control IDs, ranges and defaults. This is a source candidate feature. See the [verification notes](../validation/EFFECTS-FOLLOWUP-6.55.md).
 
+### Offline routing
+
+Add `routing parallel`, `routing series`, `routing dual-mono` or `routing custom`. Files without a routing command use Parallel. The renderer uses the same routing engine as the app.
+
+Custom routing starts with each enabled row taking the main input and sending to the output mixer. This example sends the first row's Tape Echo into Reverse Delay on the second row, with only the second row audible at the output:
+
+```text
+routing custom
+lane 0 on
+lane 1 on
+slot 0 0 "Tape Echo" on
+slot 1 1 "Reverse Delay" on
+route 0 output off
+route 1 input off
+route 1 from 0 1
+route 1 entry 1
+```
+
+Rows use indices 0–3. `from SOURCE TAP` accepts an earlier source row and a tap from 0 (before slot A) through 8 (after slot H). `entry` selects a slot from 0 (A) through 7 (H). Custom row options also include `input`, `output` and `invert` with `on/off` values, `channel stereo|left|right|mono`, `gain` in dB from −60 to +12, and `balance` from −1 (left) to +1 (right). `route-average off` sums inputs and outputs. The default averages multiple signals.
+
 ## 6.12.0 display and fullscreen update
 
 The standalone app has a FULL SCREEN button in the header. F11 toggles fullscreen; Esc exits it. The previous window bounds are restored on exit. Fullscreen controls are limited to the standalone application so a VST3 cannot take over a DAW window.

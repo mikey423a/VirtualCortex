@@ -44,3 +44,65 @@ for setting,delay in ((0,later),(1,earlier)):
     wrong_delay=sum((rendered[i]-tones[i-other])**2 for i in range(start,len(tones)))
     assert error<energy*.005 and error<wrong_delay*.05,(setting,error,wrong_delay)
     print(f'Pitch render setting {setting}: {delay} samples of wet latency, normalized error {error/energy:.6f}')
+
+# Stereo impulse and held note yield distinguishable left and right paths.
+frames=19200
+signals=[value for i in range(frames) for value in
+         (.24 if i==100 else 0., .14*math.sin(i*.045) if i<3000 else 0.)]
+payload=struct.pack(f'<{len(signals)}f',*signals)
+fmt=struct.pack('<HHIIHH',3,2,rate,rate*8,8,32)
+riff=b'WAVEfmt '+struct.pack('<I',len(fmt))+fmt+b'data'+struct.pack('<I',len(payload))+payload
+stereo=base/'routing.wav'
+stereo.write_bytes(b'RIFF'+struct.pack('<I',len(riff))+riff)
+
+def routed_wav(name, commands):
+    config=base/f'{name}.txt'
+    config.write_text(commands)
+    out=base/f'{name}.wav'
+    result=subprocess.run([renderer,str(stereo),str(out),'--grid',str(config)],
+                          capture_output=True,text=True)
+    assert result.returncode==0,result.stderr
+    data=out.read_bytes()
+    assert data[36:40]==b'data'
+    return data[44:]
+
+effects=('lane 0 on\nlane 1 on\n'
+         'slot 0 0 "Tape Echo" on\n'
+         'advanced 0 0 teTime 25\nadvanced 0 0 teMix 1\n'
+         'advanced 0 0 teFeedback 0\nadvanced 0 0 teSpread 0\n'
+         'advanced 0 0 teWow 0\nadvanced 0 0 teFlutter 0\n'
+         'slot 1 1 "Reverse Delay" on\n'
+         'advanced 1 1 rdTime 50\nadvanced 1 1 rdMix 1\n'
+         'advanced 1 1 rdFeedback 0\n')
+parallel=routed_wav('explicit-parallel','routing parallel\n'+effects)
+assert parallel==routed_wav('implicit-parallel',effects)
+series=routed_wav('series','routing series\n'+effects)
+assert series!=parallel
+samples=struct.unpack(f'<{len(signals)}f',series)
+assert sum(value*value for value in samples)>1e-5
+
+# Route after the first Tape Echo and before Reverse Delay, bypassing two
+# extra echoes by selecting a source tap and a different row entry point.
+custom=('routing custom\nroute 0 output off\nroute 1 input off\n'
+        'route 1 from 0 1\nroute 1 entry 1\n'+effects+
+        'slot 0 1 "Tape Echo" on\nadvanced 0 1 teTime 25\nadvanced 0 1 teMix 1\n'
+        'slot 1 0 "Tape Echo" on\nadvanced 1 0 teTime 25\nadvanced 1 0 teMix 1\n')
+assert routed_wav('custom-tap-entry',custom)==series
+assert routed_wav('custom-late-tap',custom.replace('from 0 1','from 0 8'))!=series
+assert routed_wav('custom-early-entry',custom.replace('entry 1','entry 0'))!=series
+
+# In Dual Mono the left chain echoes while the right stays dry.
+dual=routed_wav('dual-mono','routing dual-mono\n'+effects.split('slot 1 1')[0]+'lane 2 on\n')
+dual=struct.unpack(f'<{len(signals)}f',dual)
+source=struct.unpack(f'<{len(signals)}f',payload)
+assert dual[1::2]==source[1::2]
+assert all(x==0. for x in dual[:2*(100+1200):2])
+assert abs(dual[2*(100+1200)])>0.05
+
+# Balance, phase and summing are active on the first frame.
+trimmed=routed_wav('summed-custom','routing custom\nlane 0 on\nlane 1 on\n'
+                   'route-average off\nroute 1 invert on\nroute 1 balance -0.5\n')
+trimmed=struct.unpack(f'<{len(signals)}f',trimmed)
+assert trimmed[::2]==(0.,)*frames
+assert trimmed[1::2]==tuple(x*.5 for x in source[1::2])
+print('WAV routing passed: parallel default, serial effects, custom taps and entries, dual mono and summed mixer')
