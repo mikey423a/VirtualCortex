@@ -81,6 +81,8 @@ juce::Colour CortexBlockButton::colourFor(int type){
    case vc::BlockType::PolyphonicPitchShift:return juce::Colour(0xffc193fe);
    case vc::BlockType::AmpAmericanClean:return juce::Colour(0xfff4a66d);
    case vc::BlockType::AmpTightHighGain:return juce::Colour(0xfffb647e);
+   case vc::BlockType::AutoSwell:return juce::Colour(0xff8bd8c7);
+   case vc::BlockType::OctaveFuzz:return juce::Colour(0xfff18bb2);
    default:break;
   }
  }
@@ -103,6 +105,8 @@ void CortexBlockButton::drawIcon(juce::Graphics& g,juce::Rectangle<float> r,int 
   case vc::BlockType::ReverseDelay:case vc::BlockType::TapeEcho:type=5;break;
   case vc::BlockType::PolyphonicPitchShift:type=16;break;
   case vc::BlockType::AmpAmericanClean:case vc::BlockType::AmpTightHighGain:type=2;break;
+  case vc::BlockType::AutoSwell:type=18;break;
+  case vc::BlockType::OctaveFuzz:type=10;break;
   default:break;
  }
  g.setColour(colour);const auto cx=r.getCentreX(),cy=r.getCentreY();const auto u=r.getWidth()/24.f;
@@ -708,6 +712,7 @@ void VirtualCortexEditor::applyPreset(int index){
 juce::AudioProcessorEditor* VirtualCortexProcessor::createEditor(){return new VirtualCortexEditor(*this);}
 
 juce::StringArray VirtualCortexEditor::deviceNames() const{
+ if(vc::isAdvanced(browserType)&&browserType>31)return {"Place device in selected slot"};
  if(gridMode()&&(browserType==1||browserType==4))return {"Original "+CortexBlockButton::nameFor(browserType)};
  switch(browserType){
  case 1:return {"Gentle","Balanced","Tight","Hard gate"};
@@ -734,7 +739,6 @@ juce::StringArray VirtualCortexEditor::deviceNames() const{
  case 28:return {"Prism lead","Sub bass"};
  case 29:return {"Digital staircase","Filter stutter","Octave steps"};
  case 26:return {"Interval staircase","Octave wander"};
- case 32:case 33:case 34:case 35:case 36:case 37:case 38:case 39:case 40:case 41:case 42:case 43:case 44:case 45:case 46:case 47:case 48:case 49:return {"Place device in selected slot"};
  case 31:return {"Place stereo reverb in selected slot"};
  case 30:return {"Place stereo delay in selected slot"};
  case 27:return {"Session looper"};

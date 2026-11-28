@@ -4,7 +4,7 @@
 #include <cmath>
 #include <algorithm>
 namespace vc {
-inline constexpr int firstAdvanced=30,lastAdvanced=static_cast<int>(BlockType::AmpTightHighGain),advancedCapacity=24;
+inline constexpr int firstAdvanced=30,lastAdvanced=static_cast<int>(BlockType::OctaveFuzz),advancedCapacity=24;
 inline constexpr bool isAdvanced(int type) noexcept {return type>=firstAdvanced&&type<=lastAdvanced;}
 struct AdvancedControl {const char* id;const char* label;float low,high,initial;bool toggle;};
 struct AdvancedDefinition {const char* name;int count;std::array<AdvancedControl,advancedCapacity> controls;};
@@ -251,6 +251,18 @@ inline constexpr std::array<AdvancedDefinition,lastAdvanced-firstAdvanced+1> adv
   {"tgSag","SAG",0.f,1.f,.25f,false},
   {"tgOutput","OUTPUT (dB)",-24.f,6.f,-5.f,false},
   {"tgTight","TIGHT",0.f,1.f,.75f,false},
+ }}},
+ {"Auto Swell",4,{{
+  {"asThreshold","THRESHOLD (dB)",-65.f,-12.f,-38.f,false},
+  {"asRise","RISE (ms)",10.f,2500.f,280.f,false},
+  {"asRearm","REARM (ms)",5.f,500.f,40.f,false},
+  {"asMix","MIX",0.f,1.f,1.f,false},
+ }}},
+ {"Octave Fuzz",4,{{
+  {"ofDrive","DRIVE (dB)",6.f,42.f,24.f,false},
+  {"ofOctave","OCTAVE BLEND",0.f,1.f,.7f,false},
+  {"ofTone","TONE (Hz)",650.f,10000.f,4200.f,false},
+  {"ofOutput","OUTPUT (dB)",-24.f,6.f,-5.f,false},
  }}},
 }};
 using AdvancedValues=std::array<float,advancedCapacity>;

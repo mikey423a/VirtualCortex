@@ -129,15 +129,26 @@ assert routed_wav('tempo-with-sync-off','tempo 150\n'+tempo_chain)==routed_wav('
 print('WAV tempo passed: shared clock, per-slot fallbacks and sync-off timing')
 
 # New amps are actual grid processors and their output can feed a Cabinet.
-def amp_grid(name):
+def one_slot_grid(name):
     return f'lane 0 on\nslot 0 0 "{name}" on\n'
-clean_amp=routed_wav('american-clean',amp_grid('American Clean'))
-high_amp=routed_wav('tight-high-gain',amp_grid('Tight High Gain'))
+clean_amp=routed_wav('american-clean',one_slot_grid('American Clean'))
+high_amp=routed_wav('tight-high-gain',one_slot_grid('Tight High Gain'))
 assert clean_amp!=high_amp and clean_amp!=payload and high_amp!=payload
-clean_with_cab=routed_wav('american-clean-cab',amp_grid('American Clean')+'slot 0 1 Cabinet on\n')
+clean_with_cab=routed_wav('american-clean-cab',one_slot_grid('American Clean')+'slot 0 1 Cabinet on\n')
 assert clean_amp!=clean_with_cab
 for rendered in (clean_amp,high_amp,clean_with_cab):
     stereo_values=struct.unpack(f'<{len(signals)}f',rendered)
     assert all(math.isfinite(value) for value in stereo_values)
     assert sum(value*value for value in stereo_values)>1e-4
 print('WAV amps passed: original voices produce distinct output, cabinet consumes the amp signal')
+
+swell_grid=one_slot_grid('Auto Swell')+'advanced 0 0 asRise 100\n'
+swell=routed_wav('auto-swell',swell_grid)
+assert swell!=payload and max(map(abs,struct.unpack(f'<{len(signals)}f',swell)))>.001
+assert routed_wav('auto-swell-dry',swell_grid+'advanced 0 0 asMix 0\n')==payload
+
+fuzz_grid=one_slot_grid('Octave Fuzz')
+octave=routed_wav('octave-fuzz',fuzz_grid+'advanced 0 0 ofOctave 1\n')
+plain_fuzz=routed_wav('fuzz',fuzz_grid+'advanced 0 0 ofOctave 0\n')
+assert octave!=plain_fuzz and octave!=payload and plain_fuzz!=payload
+print('WAV effects passed: Auto Swell dry mix and Octave Fuzz blend respond in named grid slots')

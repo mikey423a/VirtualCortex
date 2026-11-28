@@ -6,30 +6,8 @@ namespace vc {
 // Two original guitar preamp and power-stage voices. Speaker shaping belongs
 // to a separate Cabinet block or IR.
 class OriginalAmpVoice {
- struct HalfBand {
-  void push(float sample) noexcept {
-   if(++position==samples.size())position=0;
-   samples[position]=sample;
-  }
-
-  float filtered() const noexcept {
-   return .5f*at(8)
-       -.00357721924f*(at(1)+at(15))
-       +.0208017836f*(at(3)+at(13))
-       -.0728529197f*(at(5)+at(11))
-       +.305628355f*(at(7)+at(9));
-  }
-
- private:
-  float at(std::size_t distance) const noexcept {
-   return samples[position>=distance?position-distance:position+samples.size()-distance];
-  }
-  std::array<float,17> samples{};
-  std::size_t position=0;
- };
-
  struct Channel {
-  HalfBand up,down;
+  timefx::HalfBand2x up,down;
   float inputLow=0.f,brightLow=0.f,stageLow=0.f,supply=0.f;
   float dc=0.f,toneLow=0.f,toneMid=0.f,presenceLow=0.f;
  };

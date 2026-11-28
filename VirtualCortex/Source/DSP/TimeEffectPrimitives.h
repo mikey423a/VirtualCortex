@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <vector>
 
@@ -26,6 +27,29 @@ inline float approach(float value,float target,float coefficient) noexcept {
 inline float clean(float sample) noexcept {
  return std::isfinite(sample)?std::clamp(sample,-8.f,8.f):0.f;
 }
+
+// Symmetric half-band used on each side of 2x nonlinear processing.
+struct HalfBand2x {
+ void push(float sample) noexcept {
+  if(++position==samples.size())position=0;
+  samples[position]=sample;
+ }
+
+ float filtered() const noexcept {
+  return .5f*at(8)
+      -.00357721924f*(at(1)+at(15))
+      +.0208017836f*(at(3)+at(13))
+      -.0728529197f*(at(5)+at(11))
+      +.305628355f*(at(7)+at(9));
+ }
+
+private:
+ float at(std::size_t distance) const noexcept {
+  return samples[position>=distance?position-distance:position+samples.size()-distance];
+ }
+ std::array<float,17> samples{};
+ std::size_t position=0;
+};
 
 // One envelope for the stereo wet output. Keep this gain outside the
 // repeat feedback loop so the input can duck repeats without cutting tails.

@@ -96,6 +96,8 @@ private:
    case vc::BlockType::PolyphonicPitchShift:info+="\nShifts chords up or down an octave. At 48 kHz, Shorter Delay reduces nominal wet-path latency from 42.7 ms to 26.7 ms.";break;
    case vc::BlockType::AmpAmericanClean:info+="\nOriginal clean-to-breakup amp with Bright and Sag. Pair with a Cabinet block or IR.";break;
    case vc::BlockType::AmpTightHighGain:info+="\nOriginal cascaded amp with Tight and Sag controls. Pair with a Cabinet block or IR.";break;
+   case vc::BlockType::AutoSwell:info+="\nStereo-linked fade-in triggered by picking. Put it before delays and reverbs.";break;
+   case vc::BlockType::OctaveFuzz:info+="\nDrive with a blendable upper-octave overtone. Start with single-note playing ahead of the amp.";break;
    default:break;
   }
   if(e->implementationType==28||e->implementationType==29)info+="\nPlacement: global input processor.\n";

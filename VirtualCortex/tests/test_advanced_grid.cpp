@@ -552,6 +552,80 @@ static void checkAdvancedEditorPages(){
  assertPage(BlockType::RotarySpeaker,0,"SPEED",{"rsFastOn","rsSlow","rsFast","rsRamp"});
 }
 
+static void checkAutoSwell(double rate){
+ AdvancedGridEffect effect(static_cast<int>(BlockType::AutoSwell));
+ effect.prepare(rate);
+ auto settings=advancedDefaults(effect.kind());
+ settings[1]=180.f;
+ effect.configure(settings);
+ const auto run=[&](double seconds,float left,float right){
+  std::array<float,2> last{};
+  for(std::size_t i=0;i<timefx::frames(rate,seconds);++i)last=effect.process(left,right);
+  return last;
+ };
+ const auto onset=run(.01f,.08f,.02f);
+ check(onset[0]<.001f&&onset[0]>0.f&&onset[0]==4.f*onset[1],"Swell onset or stereo gain link failed");
+ const auto halfway=run(.08f,.08f,.02f);
+ check(std::abs(halfway[0]-.04f)<.0002f,"Swell rise time did not follow the setting");
+ const auto hold=run(.10f,.08f,.02f);
+ check(hold[0]==.08f&&hold[1]==.02f,"A sustained note lost volume after the swell");
+ run(.02f,0.f,0.f);
+ check(effect.process(.08f,.02f)==hold,"A short gap incorrectly retriggered the swell");
+ run(.18f,0.f,0.f);
+ check(run(.01f,.08f,.02f)==onset,"A quiet gap did not rearm the swell");
+ effect.prepare(rate);
+ check(run(.01f,.08f,.02f)==onset,"Swell restart retained its previous envelope");
+
+ run(.30f,.08f,.02f);
+ settings[3]=0.f;
+ effect.configure(settings);
+ run(.30f,0.f,0.f);
+ check(effect.process(.08f,.02f)==hold,"Swell Mix at zero did not pass dry signal");
+ std::cout<<rate<<" Hz auto swell: 10 ms gain "<<onset[0]/.08f
+          <<", 90 ms gain "<<halfway[0]/.08f<<", sustained gain 1\n";
+}
+
+static std::array<double,3> fuzzSpectrum(double rate,float blend,float tone){
+ AdvancedGridEffect effect(static_cast<int>(BlockType::OctaveFuzz));
+ effect.prepare(rate);
+ auto settings=advancedDefaults(effect.kind());
+ settings[1]=blend;
+ settings[2]=tone;
+ effect.configure(settings);
+ double dc=0.;
+ std::array<double,2> sine{},cosine{};
+ const auto count=timefx::frames(rate,.25);
+ for(std::size_t i=0;i<count*2;++i){
+  const double phase=2.*timefx::pi*440.*i/rate;
+  const auto output=effect.process(.16f*static_cast<float>(std::sin(phase)),0.f);
+  check(std::isfinite(output[0])&&std::abs(output[0])<1.f&&output[1]==0.f,
+        "Octave Fuzz produced invalid output or crosstalk");
+  if(i<count)continue;
+  dc+=output[0];
+  for(std::size_t harmonic=0;harmonic<sine.size();++harmonic){
+   const double angle=phase*(harmonic+1);
+   sine[harmonic]+=output[0]*std::sin(angle);
+   cosine[harmonic]+=output[0]*std::cos(angle);
+  }
+ }
+ effect.prepare(rate);
+ check(effect.process(0.f,0.f)==std::array<float,2>{},"Octave Fuzz restart retained filter history");
+ return {std::abs(dc)/count,std::hypot(sine[0],cosine[0])/count,std::hypot(sine[1],cosine[1])/count};
+}
+
+static void checkOctaveFuzz(double rate){
+ const auto direct=fuzzSpectrum(rate,0.f,4200.f);
+ const auto octave=fuzzSpectrum(rate,1.f,4200.f);
+ const auto dark=fuzzSpectrum(rate,1.f,650.f);
+ check(direct[1]>.15&&octave[2]>.03,"Octave Fuzz lost the original or octave voice");
+ check(octave[2]>direct[2]*100.&&octave[1]<direct[1]*.01,
+       "Octave blend did not switch from the fundamental to its upper octave");
+ check(octave[0]<.0001,"Octave waveshaper leaked DC");
+ check(dark[2]<octave[2]*.75,"Octave Fuzz tone did not filter the octave");
+ std::cout<<rate<<" Hz octave fuzz: octave coefficient "<<octave[2]
+          <<", dark tone change "<<20.*std::log10(dark[2]/octave[2])<<" dB\n";
+}
+
 int main(){try{
  checkAdvancedEditorPages();
  checkTapeDriveBinding();
@@ -576,6 +650,8 @@ int main(){try{
   GridBytes bytes=encodeGrid(g);SignalGrid decoded;check(decodeGrid(bytes,decoded)&&(int)decoded.get(0,7)->type==type,"Advanced type not serializable");
  }
  for(double rate:{44100.,48000.,96000.}){
+  checkAutoSwell(rate);
+  checkOctaveFuzz(rate);
   checkGridTailDetail(rate);
   checkBassDrive(rate);
   checkStereoWidth(rate);

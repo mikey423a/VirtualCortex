@@ -12,6 +12,10 @@ Choose **Shred Lead** from the preset dropdown to load Tight High Gain, Cabinet,
 
 See [Shred Lead verification](../validation/SHRED-LEAD-6.56.md).
 
+## Auto Swell and Octave Fuzz (6.56 candidate)
+
+Find both blocks under **Catalog → Playable Only**. Put Auto Swell before delay and reverb for pad-like volume swells. Place Octave Fuzz ahead of the amp and turn up Octave Blend for upper-octave overtones on single notes. See the [controls and verification notes](../validation/SWELL-AND-FUZZ-6.56.md).
+
 ## Advanced effects in the offline WAV renderer (6.55 candidate)
 
 Use the exact grid device name in quotes. The optional `advanced` line sets a control by ID in native units. Switches take `0` or `1`. The renderer uses the effect defaults for omitted controls.
