@@ -13,13 +13,21 @@ public:
   }
   previous.setComponentID("advanced-previous");next.setComponentID("advanced-next");
   previous.onClick=[this]{if(page>0){--page;layoutPage();}};next.onClick=[this]{if(page+1<pageCount()){++page;layoutPage();}};
+  shapes.setComponentID("chord-shape");
+  shapes.addItem("Minor 9",1);shapes.addItem("Open Fifths",2);shapes.addItem("Suspended",3);
+  shapes.setTextWhenNothingSelected("Apply chord...");
+  shapes.onChange=[this]{
+   const int id=shapes.getSelectedId();
+   if(id>0){processor.applyResonatorShape(row,col,id-1);shapes.setSelectedId(0,juce::dontSendNotification);refresh();}
+  };
+  addChildComponent(shapes);
   addAndMakeVisible(previous);addAndMakeVisible(next);
   const char* commands[]={"REC / OVERDUB","STOP","PLAY","UNDO","REDO","CLEAR"};
   for(int i=0;i<6;++i){loopButtons[i].setButtonText(commands[i]);loopButtons[i].setComponentID("advanced-loop-"+juce::String(i));loopButtons[i].onClick=[this,i]{processor.gridLoopCommand(row,col,1u<<i);};addChildComponent(loopButtons[i]);}
  }
  void select(int r,int c,int t){if(row==r&&col==c&&type==t){refresh();return;}row=r;col=c;type=t;page=0;layoutPage();}
  void refresh(){refreshValues(false);}
- void resized()override {const int w=getWidth()/4;for(int i=0;i<vc::advancedPageCapacity;++i){int x=(i%4)*w,y=(i/4)*98;sliders[i].setBounds(x+12,y+24,w-24,72);toggles[i].setBounds(x+20,y+38,w-40,40);}previous.setBounds(getWidth()-280,201,120,28);next.setBounds(getWidth()-150,201,140,28);for(int i=0;i<6;++i)loopButtons[i].setBounds(8+i*(getWidth()-16)/6,128,(getWidth()-16)/6-5,34);}
+ void resized()override {const int w=getWidth()/4;for(int i=0;i<vc::advancedPageCapacity;++i){int x=(i%4)*w,y=(i/4)*98;sliders[i].setBounds(x+12,y+24,w-24,72);toggles[i].setBounds(x+20,y+38,w-40,40);}shapes.setBounds(10,201,144,28);previous.setBounds(getWidth()-280,201,120,28);next.setBounds(getWidth()-150,201,140,28);for(int i=0;i<6;++i)loopButtons[i].setBounds(8+i*(getWidth()-16)/6,128,(getWidth()-16)/6-5,34);}
  void paint(juce::Graphics& g)override {
   g.fillAll(juce::Colour(0xff1e1e1e));if(!vc::isAdvanced(type))return;const auto& d=vc::advancedDefinitions[type-vc::firstAdvanced];const int w=getWidth()/4;
   g.setFont(13.f);for(int i=0;i<currentPage.count;++i){const int index=currentPage.indices[i];int x=i%4*w,y=i/4*98;g.setColour(juce::Colour(0xff080808));g.drawRect(x,y,w,98);g.setColour(juce::Colours::white);g.drawFittedText(d.controls[index].label,x+10,y+4,w-20,22,juce::Justification::centredLeft,1);}
@@ -28,7 +36,8 @@ public:
   status+=" "+juce::String(page+1)+" / "+juce::String(pageCount())+"   |   ROW "+juce::String(row+1)+" / SLOT "+juce::String(col+1);
   if(type==static_cast<int>(vc::BlockType::GridLayerLoom)){const unsigned s=processor.gridLoopStatus(row,col);status=juce::String(s&255u)+" layers  |  "+((s&256)?"RECORDING":(s&512)?"PLAYING":"STOPPED")+"  |  Loop audio is session-only";}
   if(type==static_cast<int>(vc::BlockType::GridPrismSynth))status+="   |   MIDI CH "+juce::String((row*8+col)%15+2);
-  g.drawFittedText(status,12,201,getWidth()-305,28,juce::Justification::centredLeft,1);
+  const int statusX=shapes.isVisible()?162:12;
+  g.drawFittedText(status,statusX,201,getWidth()-293-statusX,28,juce::Justification::centredLeft,1);
  }
 private:
  VirtualCortexProcessor& processor;int row=-1,col=-1,type=0,page=0;bool refreshing=false;
@@ -36,6 +45,7 @@ private:
  std::array<juce::Slider,vc::advancedPageCapacity> sliders;
  std::array<juce::ToggleButton,vc::advancedPageCapacity> toggles;
  std::array<juce::TextButton,6> loopButtons;
+ juce::ComboBox shapes;
  juce::TextButton previous{"PREVIOUS"},next{"NEXT"};
  int pageCount()const{return vc::advancedEditorPageCount(type);}
 
@@ -57,6 +67,7 @@ private:
   refreshing=true;
   // Close edits on the old page before the same component is bound to a new control.
   for(auto& slider:sliders)slider.hideTextBox(true);
+  shapes.setVisible(type==int(vc::BlockType::ChordalResonator)&&page==1);
   currentPage=vc::advancedEditorPage(type,page);
   for(int i=0;i<vc::advancedPageCapacity;++i){
    if(i>=currentPage.count){

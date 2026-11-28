@@ -200,3 +200,10 @@ for index in range(1,7):
 for control,value in [('crPick',0),('crStrike',.08),('crDamp',1),('crDecay',.18)]:
     assert routed_wav(control,chord+f'advanced 0 0 {control} {value}\n')!=renders[0]
 print('Chordal Resonator passed: materials, six voice tunings, excitation, strike, damping, decay and dry mix')
+
+transposed=routed_wav('chord-transposed',chord+'advanced 0 0 crTranspose 12\n')
+notes=[40,47,50,54,59,64]
+raised=chord+''.join(f'advanced 0 0 crNote{i} {n+12}\n' for i,n in enumerate(notes,1))
+assert transposed==routed_wav('chord-manual-octave',raised)
+assert transposed!=renders[0]
+assert routed_wav('chord-midi-idle',chord+'advanced 0 0 crMidi 1\n')==renders[0]

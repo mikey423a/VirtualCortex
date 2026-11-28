@@ -7,6 +7,7 @@
 #include <atomic>
 #include <cstdint>
 #include "DSP/GridPlan.h"
+#include "DSP/ResonatorVoicing.h"
 #include <vector>
 #include <mutex>
 #include "DSP/CoreDSP.h"
@@ -29,7 +30,7 @@ public:
  juce::AudioProcessorEditor* createEditor() override;
  bool hasEditor() const override {return true;}
  const juce::String getName() const override {return "Virtual Cortex";}
- bool acceptsMidi() const override {return false;}
+ bool acceptsMidi() const override {return true;}
  bool producesMidi() const override {return true;}
  bool isMidiEffect() const override {return false;}
  double getTailLengthSeconds() const override;
@@ -47,6 +48,7 @@ public:
  std::uint64_t stateRecallRevision() const noexcept {return stateRecallCounter.load(std::memory_order_acquire);}
  juce::AudioProcessorValueTreeState parameters;
  vc::AdvancedValues getAdvancedValues(int row,int col) const noexcept;
+ void applyResonatorShape(int row,int col,int shape);
  bool setAdvancedValue(int row,int col,int index,float value) noexcept;
  void gridLoopCommand(int row,int col,unsigned command) noexcept;
  unsigned gridLoopStatus(int row,int col)const noexcept;
@@ -149,6 +151,8 @@ private:
  vc::TrackingSynth trackingSynth;vc::SequenceCrusher sequenceCrusher;
  std::array<std::atomic<float>*,25> trackingParameters{};
  std::array<std::atomic<float>*,4> trackingFlags{};
+ vc::ResonatorKeys resonatorKeys;
+ juce::MidiBuffer incomingMidi;
  int emittedNote=-1;bool midiPanic=true;
  vc::IntervalEcho intervalEcho;vc::LayerLoom layerLoom;
  std::array<std::atomic<float>*,10> creativeParameters{};std::array<std::atomic<float>*,3> creativeFlags{};

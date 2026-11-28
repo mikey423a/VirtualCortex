@@ -24,7 +24,7 @@ public:
  void configure(const AdvancedValues& next) noexcept {
   if(next==settings)return;
   const bool retune=next[0]!=settings[0]||next[1]!=settings[1]||next[2]!=settings[2]||
-   next[3]!=settings[3]||!std::equal(next.begin()+6,next.begin()+12,settings.begin()+6);
+   next[3]!=settings[3]||next[12]!=settings[12]||!std::equal(next.begin()+6,next.begin()+12,settings.begin()+6);
   settings=next;
   if(retune)setModes(played);
   if(!played)mix=settings[5];
@@ -74,7 +74,7 @@ private:
   ramp=smooth?std::max(1,int(.006*rate)):0;
   mixStep=timefx::step(rate,.006);
   for(int voice=0;voice<6;++voice){
-   const double note=std::round(settings[6+voice]);
+   const double note=std::clamp(std::round(settings[6+voice])+std::round(settings[12]),0.f,127.f);
    const double fundamental=440.*std::exp2((note-69.)/12.);
    for(int partial=0;partial<4;++partial){
     auto& mode=modes[4*voice+partial];

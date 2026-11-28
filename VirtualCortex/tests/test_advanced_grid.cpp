@@ -1,3 +1,4 @@
+#include "DSP/ResonatorVoicing.h"
 #include "AdvancedEditorPages.h"
 #include "DSP/PortableAudioEngine.h"
 #include <iostream>
@@ -770,6 +771,28 @@ static void checkGlitchRepeat(double rate){
  std::cout<<rate<<" Hz glitch: 150 BPM step "<<step<<" frames, four gated bursts\n";
 }
 
+static void checkVoicings(){
+ const auto original=advancedDefaults(int(BlockType::ChordalResonator));
+ auto v=original;
+ const std::array<std::array<int,6>,3> shapes{{{40,47,50,54,55,64},{40,47,52,59,64,71},{40,45,47,52,57,59}}};
+ for(int shape=0;shape<3;++shape){
+  applyResonatorShape(v,shape);
+  for(int i=0;i<6;++i)check(v[6+i]==shapes[shape][i],"Factory chord interval");
+ }
+ v[6]=96;applyResonatorShape(v,1);check(v[6]==60&&v[11]==91,"Fifths must fit editor range");
+ ResonatorKeys keys;
+ auto event=[&](unsigned char status,unsigned char key,unsigned char velocity){
+  const unsigned char message[]={status,key,velocity};return keys.event(message,3);
+ };
+ event(0x90,64,90);event(0x90,40,100);event(0x90,55,80);
+ v=original;keys.apply(v);check(v==original,"MIDI changed disabled preset");
+ v[13]=1;keys.apply(v);
+ check(v[6]==40&&v[7]==55&&v[8]==64&&v[9]==40,"Held chord assignment");
+ check(!event(0x91,24,127),"Wrong channel accepted");
+ event(0x90,55,0);event(0x80,64,100);keys.apply(v);check(v[11]==40,"Released key retained");
+ event(0xb0,123,0);v=original;v[13]=1;keys.apply(v);check(v[7]==47,"Panic lost saved chord");
+}
+
 static void checkChordalResonator(double rate){
  AdvancedGridEffect effect(static_cast<int>(BlockType::ChordalResonator));
  auto p=advancedDefaults(effect.kind());
@@ -935,6 +958,7 @@ int main(){try{
   checkFeedbackOvertone(rate);
   checkSympatheticStrings(rate);
   checkSpectralGlitch(rate);
+  checkVoicings();
   checkChordalResonator(rate);
   checkStereoADT(rate);
   checkHighBandTamer(rate);

@@ -8,6 +8,8 @@ Current fullscreen uses the full display width at 2560x1440; controls preserve r
 
 ## Chordal Resonator (6.56 candidate)
 
+The Voicing page now offers three editable chord shapes, transpose and optional MIDI chord following on channel 1. See [controls and recorded-guitar regression results](../validation/CHORDAL-VOICING-6.56.md).
+
 Pick or sustain notes to excite six tunable voices in String, Tube or Bar mode. See [voicing suggestions and validation](../validation/CHORDAL-RESONATOR-6.56.md).
 
 ## Spectral Glitch (6.56 candidate)

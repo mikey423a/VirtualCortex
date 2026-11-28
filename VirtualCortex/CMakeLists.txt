@@ -199,7 +199,7 @@ elseif(VC_ALLOW_JUCE_FETCH)
 else()
   message(FATAL_ERROR "JUCE is required: set -DVC_JUCE_SOURCE_DIR=<JUCE checkout> or enable VC_ALLOW_JUCE_FETCH")
 endif()
-juce_add_plugin(VirtualCortex COMPANY_NAME "VirtualCortex" BUNDLE_ID "com.virtualcortex.audio" PLUGIN_MANUFACTURER_CODE VCor PLUGIN_CODE VC01 FORMATS VST3 Standalone PRODUCT_NAME "Virtual Cortex" IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE NEEDS_MIDI_OUTPUT TRUE COPY_PLUGIN_AFTER_BUILD FALSE)
+juce_add_plugin(VirtualCortex COMPANY_NAME "VirtualCortex" BUNDLE_ID "com.virtualcortex.audio" PLUGIN_MANUFACTURER_CODE VCor PLUGIN_CODE VC01 FORMATS VST3 Standalone PRODUCT_NAME "Virtual Cortex" IS_SYNTH FALSE NEEDS_MIDI_INPUT TRUE NEEDS_MIDI_OUTPUT TRUE COPY_PLUGIN_AFTER_BUILD FALSE)
 # ASIO is opt-in: it requires the Steinberg ASIO SDK available to JUCE.
 # The standalone app's device selector is supplied by JUCE.
 option(VC_ENABLE_ASIO "Enable ASIO device support in Windows standalone (requires ASIO SDK)" OFF)

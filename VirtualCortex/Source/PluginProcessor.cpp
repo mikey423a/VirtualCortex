@@ -132,6 +132,15 @@ vc::SlotParameters VirtualCortexProcessor::getGridSlotParameters(std::size_t row
 vc::AdvancedValues VirtualCortexProcessor::getAdvancedValues(int row,int col)const noexcept {
  return vc::SignalGrid::valid(row,col)?advancedControls[row][col].load():vc::AdvancedValues{};
 }
+void VirtualCortexProcessor::applyResonatorShape(int row,int col,int shape){
+ std::lock_guard<std::recursive_mutex> lock(gridMoveMutex);
+ if(!vc::SignalGrid::valid(row,col))return;
+ auto& slot=advancedControls[row][col];
+ if(slot.type.load()!=int(vc::BlockType::ChordalResonator))return;
+ auto values=slot.load();
+ vc::applyResonatorShape(values,shape);
+ for(int i=6;i<12;++i)slot.values[i].store(values[i]);
+}
 bool VirtualCortexProcessor::setAdvancedValue(int row,int col,int index,float value) noexcept {
  if(!vc::SignalGrid::valid(row,col))return false;auto& c=advancedControls[row][col];const int type=c.type.load();
  if(!vc::isAdvanced(type)||index<0||index>=vc::advancedDefinitions[type-30].count)return false;
@@ -346,6 +355,7 @@ void VirtualCortexProcessor::prepareToPlay(double sampleRate,int samplesPerBlock
  // Routing changes are published through atomic row snapshots.
  updateGridRouting();
  gridAudio.setRowRouting(getRowRouting());gridAudio.prepare(fs);updateNamStatus();
+ resonatorKeys={};incomingMidi.clear();incomingMidi.ensureSize(4096);
  trackingSynth.prepare(fs);sequenceCrusher.prepare(fs);midiPanic=true;intervalEcho.prepare(fs);layerLoom.prepare(fs);loopCommands=0;loopState=0;
  multiHead.prepare(fs);mhMix=0;mhDrain=0;
  stereoDelay.prepare(fs);
@@ -372,7 +382,7 @@ void VirtualCortexProcessor::prepareToPlay(double sampleRate,int samplesPerBlock
 
 void VirtualCortexProcessor::processBlock(juce::AudioBuffer<float>& b,juce::MidiBuffer& midi){
  std::unique_lock<std::recursive_mutex> move(gridMoveMutex,std::try_to_lock);
- if(!move.owns_lock()){b.clear();midi.clear();return;}
+ if(!move.owns_lock()){b.clear();midi.clear();resonatorKeys={};return;}
  juce::ScopedNoDenormals noDenormals;
  if (b.getNumChannels() == 0 || b.getNumSamples() == 0 || channels.empty()) return;
  // Process only the supported main bus channels; clear unexpected extra channels.
@@ -398,6 +408,18 @@ void VirtualCortexProcessor::processBlock(juce::AudioBuffer<float>& b,juce::Midi
  commitPendingGridIR();
  commitPendingNeuralModels();
  const bool bypass=cached.bypass->load(std::memory_order_relaxed)>0.5f;
+ incomingMidi.swapWith(midi);
+ auto event=incomingMidi.begin();
+ const auto endEvent=incomingMidi.end();
+ auto consumeThrough=[&](int sample){
+  bool changed=false;
+  while(event!=endEvent && (*event).samplePosition<=sample){
+   const auto message=*event;
+   changed=resonatorKeys.event(message.data,message.numBytes)||changed;
+   ++event;
+  }
+  return changed;
+ };
  processTracking(b,midi,bypass||dual);
  const auto liveGrid=getEditableGrid();const bool gridActive=!bypass&&cached.gridMode->load()>.5f;
  gridAudio.enableSourceTapBlending(gridActive && route==3);
@@ -410,14 +432,30 @@ void VirtualCortexProcessor::processBlock(juce::AudioBuffer<float>& b,juce::Midi
   if(!gridActive||!isGridLaneEnabled(r)||!block.enabled||(int)block.type!=35||advancedControls[r][c].values[10].load()<=.5f)
    emitGridNote(midi,r*8+c,-1,0,0);
  }
+ if(!gridActive||!gridAudioReady)consumeThrough(b.getNumSamples());
  if(bypass)return; // Dry passthrough; all trackers send note-off.
+ std::array<std::pair<int,vc::AdvancedValues>,32> midiSlots;
+ int midiSlotCount=0;
+ auto applyKeys=[&]{
+  for(int i=0;i<midiSlotCount;++i){
+   const auto& slot=midiSlots[i];
+   auto values=slot.second;
+   resonatorKeys.apply(values);
+   gridAudio.configureResonatorMidi(slot.first/8,slot.first%8,values);
+  }
+ };
  if (cached.gridMode->load(std::memory_order_relaxed)>0.5f) {
   // No heap allocation: snapshot controls before processing this audio block.
   float hostTempo=0;if(auto* playhead=getPlayHead())if(auto position=playhead->getPosition())if(auto bpm=position->getBpm())if(std::isfinite(*bpm)&&*bpm>0)hostTempo=(float)*bpm;
   for(std::size_t row=0;row<4;++row) for(std::size_t col=0;col<8;++col){
    gridAudio.setSlotParameters(row,col,slotControls[row][col].load());
    auto& controls=advancedControls[row][col];
-   gridAudio.configureAdvancedSlot(row,col,controls.load(),hostTempo,controls.commands.exchange(0));
+   auto values=controls.load();
+   if(controls.type.load()==int(vc::BlockType::ChordalResonator)&&values[13]>.5f){
+    midiSlots[midiSlotCount++]={int(row*8+col),values};
+    continue;
+   }
+   gridAudio.configureAdvancedSlot(row,col,values,hostTempo,controls.commands.exchange(0));
   }
  }
  const float outputTrim=cached.outputTrim->load(std::memory_order_relaxed);
@@ -428,8 +466,12 @@ void VirtualCortexProcessor::processBlock(juce::AudioBuffer<float>& b,juce::Midi
   constexpr int chunkFrames=128;
   std::array<float,chunkFrames*2> interleaved{};
   const int count=juce::jmin(b.getNumChannels(),2);
-  for(int offset=0;offset<b.getNumSamples();offset+=chunkFrames){
-   const int frames=juce::jmin(chunkFrames,b.getNumSamples()-offset);
+  applyKeys();
+  if(midiSlotCount==0)consumeThrough(b.getNumSamples());
+  for(int offset=0;offset<b.getNumSamples();){
+   if(consumeThrough(offset))applyKeys();
+   const int boundary=event==endEvent?b.getNumSamples():juce::jmin((*event).samplePosition,b.getNumSamples());
+   const int frames=juce::jmin(chunkFrames,boundary-offset);
    for(int i=0;i<frames;++i)
     for(int ch=0;ch<count;++ch)
      interleaved[static_cast<size_t>(i*count+ch)]=b.getSample(ch,offset+i);
@@ -441,7 +483,9 @@ void VirtualCortexProcessor::processBlock(juce::AudioBuffer<float>& b,juce::Midi
    for(int i=0;i<frames;++i)
     for(int ch=0;ch<count;++ch)
      b.setSample(ch,offset+i,juce::jlimit(-1.f,1.f,interleaved[static_cast<size_t>(i*count+ch)]*(useStereo?1.f:channels[(size_t)ch].outputSmoother.process(outputTrim))));
+   offset+=frames;
   }
+  consumeThrough(b.getNumSamples());
   updateNamStatus();
   for(int r=0;r<4;++r)for(int c=0;c<8;++c)advancedControls[r][c].status=gridAudio.advancedStatus(r,c);
   if(useStereo)processStereoDelay(b);

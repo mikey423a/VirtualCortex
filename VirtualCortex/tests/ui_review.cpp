@@ -333,6 +333,12 @@ int main(int argc,char** argv){
       next->onClick();
      }
      const auto layout=vc::advancedEditorPage(type,page);
+     if(type==int(vc::BlockType::ChordalResonator)&&page==1){
+      auto* shapes=dynamic_cast<juce::ComboBox*>(panel->findChildWithID("chord-shape"));
+      require(shapes&&shapes->isVisible()&&panel->getLocalBounds().contains(shapes->getBounds()),"Chord shape selector missing");
+      shapes->setSelectedId(1,juce::sendNotificationSync);
+      require(processor->getAdvancedValues(2,7)[10]==55,"Minor 9 shape did not retune voice five");
+     }
      if(layout.name){
       require(previous->getButtonText()==vc::advancedEditorPage(type,0).name&&
               next->getButtonText()==vc::advancedEditorPage(type,1).name,"Named effect pages mislabeled");

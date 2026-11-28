@@ -316,7 +316,7 @@ inline constexpr std::array<AdvancedDefinition,lastAdvanced-firstAdvanced+1> adv
   {"sgReverse","ALTERNATE REVERSE",0.f,1.f,0.f,true},
   {"sgMix","MIX",0.f,1.f,.8f,false},
  }}},
- {"Chordal Resonator",12,{{
+ {"Chordal Resonator",14,{{
   {"crMaterial","0 STRING / 1 TUBE / 2 BAR",0.f,2.f,0.f,false,1.f},
   {"crDecay","DECAY (s)",.15f,3.f,1.6f,false},
   {"crDamp","HIGH DAMPING",0.f,1.f,.3f,false},
@@ -329,6 +329,8 @@ inline constexpr std::array<AdvancedDefinition,lastAdvanced-firstAdvanced+1> adv
   {"crNote4","VOICE 4 (MIDI NOTE)",24.f,96.f,54.f,false,1.f},
   {"crNote5","VOICE 5 (MIDI NOTE)",24.f,96.f,59.f,false,1.f},
   {"crNote6","VOICE 6 (MIDI NOTE)",24.f,96.f,64.f,false,1.f},
+  {"crTranspose","TRANSPOSE (SEMITONES)",-24.f,24.f,0.f,false,1.f},
+  {"crMidi","FOLLOW MIDI CH 1",0.f,1.f,0.f,true},
  }}},
 }};
 using AdvancedValues=std::array<float,advancedCapacity>;

@@ -68,6 +68,11 @@ public:
   if(isAdvanced(type)){next=std::make_unique<AdvancedGridEffect>(type);next->prepare(rate_);next->configure(advancedDefaults(type));}
   slot=std::move(next);
  }
+ void configureResonatorMidi(std::size_t row,std::size_t col,const AdvancedValues& values) noexcept {
+  if(!SignalGrid::valid(row,col))return;
+  if(auto* effect=advancedSlots_[row][col].get())
+   if(effect->kind()==int(BlockType::ChordalResonator))effect->configure(values);
+ }
  void configureAdvancedSlot(std::size_t row,std::size_t col,const AdvancedValues& v,float tempo,unsigned commands=0)noexcept{
   if(!SignalGrid::valid(row,col))return;
   if(auto* effect=advancedSlots_[row][col].get())if(validAdvanced(effect->kind(),v)){effect->configure(v,tempo);effect->command(commands);}

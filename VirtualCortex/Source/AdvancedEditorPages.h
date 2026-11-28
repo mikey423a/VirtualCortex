@@ -41,7 +41,7 @@ constexpr AdvancedEditorPage advancedEditorPage(int type,int page) noexcept {
   case BlockType::RotarySpeaker:return page==0?AdvancedEditorPage{"SPEED",4,{8,0,1,2}}:controlRange("SOUND",3,5);
   case BlockType::ReverseDelay:
    return page==0?controlRange("SOUND",1,5):AdvancedEditorPage{"TEMPO / DUCK",6,{0,6,7,8,9,10}};
-  case BlockType::ChordalResonator:return page==0?controlRange("MATERIAL",0,6):controlRange("VOICING",6,6);
+  case BlockType::ChordalResonator:return page==0?controlRange("MATERIAL",0,6):controlRange("VOICING",6,8);
   case BlockType::TapeEcho:
    return page==0?AdvancedEditorPage{"SOUND",8,{1,2,11,3,4,5,6,7}}:
                   AdvancedEditorPage{"TEMPO / DUCK",6,{0,8,9,10,12,13}};
