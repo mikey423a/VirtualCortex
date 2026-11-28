@@ -17,6 +17,7 @@ struct OfflineGridConfig {
  SignalGrid grid;
  ParallelGrid::Mode mode=ParallelGrid::Mode::Parallel;
  RowRouting routing;
+ float tempoBpm=0.f; // Zero uses each synced effect's fallback tempo.
  std::array<bool,4> lanes{{false,false,false,false}};
  std::array<std::array<SlotParameters,8>,4> params{};
  std::array<std::array<AdvancedValues,8>,4> advanced{};
@@ -96,6 +97,7 @@ inline bool readOfflineRoute(std::istream& stream,RowRouting& routing) {
 // Text format: routing <parallel|series|dual-mono|custom> (parallel is default).
 // Custom mixer: route <row> <control> <value>; route <row> from <earlier row> <tap>.
 // route-average <on|off> controls whether the custom mixer averages its inputs/outputs.
+// tempo <20..300 BPM> supplies tempo to all synced effects in the render.
 // lane <0-3> <on|off>; slot <row> <column> <effect> <on|off>;
 // param <row> <column> <drive|mix|time|feedback|rate|depth> <0..1>.
 // Quote effect names with spaces. Advanced blocks accept
@@ -124,7 +126,12 @@ inline OfflineGridConfig loadOfflineGridConfig(const std::string& path) {
   if(!(stream>>command)) continue;
   std::size_t row=0,col=0;
   std::string arg,extra;
-  if(command=="routing"){
+  if(command=="tempo"){
+   float bpm=0.f;
+   if(!(stream>>bpm)||(stream>>extra)||!std::isfinite(bpm)||bpm<20.f||bpm>300.f)
+    fail("expected tempo BPM (20..300)");
+   result.tempoBpm=bpm;
+  }else if(command=="routing"){
    if(!(stream>>arg)||(stream>>extra))fail("expected routing parallel|series|dual-mono|custom");
    if(arg=="parallel")result.mode=ParallelGrid::Mode::Parallel;
    else if(arg=="series")result.mode=ParallelGrid::Mode::Series;

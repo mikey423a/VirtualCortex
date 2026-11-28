@@ -106,3 +106,24 @@ trimmed=struct.unpack(f'<{len(signals)}f',trimmed)
 assert trimmed[::2]==(0.,)*frames
 assert trimmed[1::2]==tuple(x*.5 for x in source[1::2])
 print('WAV routing passed: parallel default, serial effects, custom taps and entries, dual mono and summed mixer')
+
+# A supplied tempo takes precedence over each block's own fallback only
+# when that block has sync enabled. Check two delays and a modulator in series.
+tempo_chain=('routing series\nlane 2 on\n'+effects+
+             'slot 2 0 "Harmonic Tremolo" on\n'
+             'advanced 0 0 teBeats 0.125\nadvanced 0 0 teBpm 60\n'
+             'advanced 1 1 rdBeats 0.125\nadvanced 1 1 rdBpm 200\n'
+             'advanced 2 0 htBeats 0.5\nadvanced 2 0 htBpm 120\n')
+sync=('advanced 0 0 teSync 1\nadvanced 1 1 rdSync 1\nadvanced 2 0 htSync 1\n')
+rendered=routed_wav('shared-tempo','tempo 150\n'+tempo_chain+sync)
+manual=routed_wav('manual-tempo-equivalent',tempo_chain+
+                  'advanced 0 0 teTime 50\nadvanced 1 1 rdTime 50\nadvanced 2 0 htRate 5\n')
+assert rendered==manual
+assert sum(x*x for x in struct.unpack(f'<{len(signals)}f',rendered))>1e-5
+fallback=routed_wav('fallback-tempo',tempo_chain+sync)
+assert rendered!=fallback
+fallback_manual=routed_wav('manual-fallback-equivalent',tempo_chain+
+                           'advanced 0 0 teTime 125\nadvanced 1 1 rdTime 37.5\nadvanced 2 0 htRate 4\n')
+assert fallback==fallback_manual
+assert routed_wav('tempo-with-sync-off','tempo 150\n'+tempo_chain)==routed_wav('sync-off',tempo_chain)
+print('WAV tempo passed: shared clock, per-slot fallbacks and sync-off timing')

@@ -12,6 +12,7 @@ int main(){
  {std::ofstream f(path); f<<"lane 0 on\nslot 0 1 Amp on\nparam 0 1 drive 0.8\nslot 0 2 Cabinet off\n";}
  auto c=vc::loadOfflineGridConfig(path);
  assert(c.lanes[0] && !c.lanes[1]);
+ assert(c.tempoBpm==0.f);
  assert(c.grid.get(0,1)->type==vc::BlockType::Amp);
  assert(!c.grid.get(0,2)->enabled);
  assert(c.params[0][1].drive==0.8f);
@@ -78,5 +79,18 @@ int main(){
   threw=std::string(error.what())=="Grid config line 1: route commands require routing custom";
  }
  assert(threw);
+ for(float bpm:{20.f,127.5f,300.f}){
+  {std::ofstream file(path);file<<"tempo "<<bpm<<" # whole render tempo\n";}
+  assert(vc::loadOfflineGridConfig(path).tempoBpm==bpm);
+ }
+ for(const char* invalid:{"tempo","tempo 19.99","tempo 300.01","tempo 0","tempo nan","tempo inf","tempo 120 BPM"}){
+  {std::ofstream file(path);file<<"lane 0 on\n"<<invalid<<'\n';}
+  bool rejected=false;
+  try{(void)vc::loadOfflineGridConfig(path);}
+  catch(const std::exception& error){
+   rejected=std::string(error.what())=="Grid config line 2: expected tempo BPM (20..300)";
+  }
+  assert(rejected);
+ }
  std::remove(path);std::cout<<"grid config tests passed\n";
 }

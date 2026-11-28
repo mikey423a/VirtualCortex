@@ -8,7 +8,9 @@ Current fullscreen uses the full display width at 2560x1440; controls preserve r
 
 ## Advanced effects in the offline WAV renderer (6.55 candidate)
 
-Use the exact grid device name in quotes. The optional `advanced` line sets a control by ID in native units. Switches take `0` or `1`. The renderer uses the effect defaults for omitted controls and the configured fallback tempo for synced effects.
+Use the exact grid device name in quotes. The optional `advanced` line sets a control by ID in native units. Switches take `0` or `1`. The renderer uses the effect defaults for omitted controls.
+
+Add a `tempo 150` line to supply one BPM for all synced effects in that render. The supported range is 20–300 BPM, including fractional values. Without this line, synced effects use their per-slot fallback BPM. Effects with Sync off retain their manual timing.
 
 ```text
 lane 0 on

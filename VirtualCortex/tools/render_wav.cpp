@@ -53,7 +53,7 @@ int main(int argc,char** argv){
     const int type=static_cast<int>(slot.type);
     if(!offline->lanes[row]||!slot.enabled||!vc::isAdvanced(type))continue;
     engine.prepareAdvancedSlot(row,col,type);
-    engine.configureAdvancedSlot(row,col,offline->advanced[row][col],0.f);
+    engine.configureAdvancedSlot(row,col,offline->advanced[row][col],offline->tempoBpm);
    }
   }
   if(!irPath.empty()) {
