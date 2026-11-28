@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "ShredLeadRig.h"
 #include <iostream>
 #include <stdexcept>
 
@@ -868,6 +869,45 @@ int main(int argc,char** argv){
    require(std::abs(processor->getAdvancedValues(3,6)[2]-.7f)<.001f,"Bass Drive Blend control failed to bind");
    capture("bass-parallel-drive-2560x1440.png",2560,1440);
    capture("bass-parallel-drive-822x600.png",822,600);
+  }
+  {
+   const vc::ShredLeadRig expected;
+   auto* factory=dynamic_cast<juce::ComboBox*>(editor->findChildWithID("factory-preset"));
+   require(factory&&factory->getItemText(3)=="Shred Lead","Shred Lead factory preset missing");
+   require(processor->storeScene(0),"Could not seed previous scene bank");
+   processor->parameters.getParameter("bypass")->setValueNotifyingHost(1.f);
+   processor->parameters.getParameter("stereoDelayOn")->setValueNotifyingHost(1.f);
+   factory->setSelectedItemIndex(3,juce::sendNotificationSync);
+   const auto checkShredPreset=[&]{
+    require(processor->parameters.getRawParameterValue("gridMode")->load()>.5f
+            &&processor->parameters.getRawParameterValue("bypass")->load()<.5f
+            &&processor->parameters.getRawParameterValue("stereoDelayOn")->load()<.5f,
+            "Shred Lead inherited the previous grid or bypass flags");
+    require(processor->getRoutingMode()==static_cast<int>(expected.mode),"Shred Lead lost series routing");
+    require(vc::encodeGrid(processor->getEditableGrid())==vc::encodeGrid(expected.grid),"Shred Lead grid mismatch");
+    for(std::size_t row=0;row<expected.lanes.size();++row)
+     require(processor->isGridLaneEnabled(row)==expected.lanes[row],"Shred Lead row mismatch");
+    for(int col:{0,3,4}){
+     const auto values=processor->getAdvancedValues(0,col);
+     const auto& controls=vc::advancedDefinitions[static_cast<int>(expected.blocks[col])-vc::firstAdvanced];
+     for(int i=0;i<controls.count;++i)
+      require(std::abs(values[i]-expected.advanced[col][i])<.0001f,"Shred Lead advanced control did not restore");
+    }
+    const auto cut=processor->getGridSlotParameters(0,2);
+    require(std::abs(cut.drive-expected.slots[2].drive)<.0001f
+            &&std::abs(cut.time-expected.slots[2].time)<.0001f
+            &&cut.mix==1.f,"Shred Lead low/high cut did not restore");
+    require(processor->selectedScene()==-1&&!processor->recallScene(0),"Shred Lead inherited a previous scene");
+   };
+   checkShredPreset();
+   editor->setEditorsVisible(true);
+   capture("shred-lead-2560x1440.png",2560,1440);
+   capture("shred-lead-822x600.png",822,600);
+   juce::MemoryBlock saved;
+   processor->getStateInformation(saved);
+   require(processor->setGridBlock(0,0,{vc::BlockType::Empty,true}),"Could not change Shred Lead round-trip fixture");
+   require(processor->restoreStateInformation(saved.getData(),static_cast<int>(saved.getSize())),"Shred Lead preset round trip failed");
+   checkShredPreset();
   }
   editor.reset();processor->releaseResources();
   std::cout<<"PASS: native editor snapshots at three sizes, control binding, insertion and bypass\n";

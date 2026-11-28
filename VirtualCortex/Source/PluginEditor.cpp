@@ -289,7 +289,9 @@ VirtualCortexEditor::VirtualCortexEditor(VirtualCortexProcessor& p):AudioProcess
  const std::array<const char*,27> switchesLabels={"ENABLED","ENABLED","ENABLED","ENABLED","ENABLED","ENABLED","BYPASS","ENABLED","USE IR","GRID ENGINE","ENABLED","PING PONG","TAPE GLIDE","TEMPO SYNC","ENABLED","PRE GLIDE","ENABLED","ENABLED","ENABLED","REVERSE","ENABLED","MIDI NOTES","ENABLED","TEMPO SYNC","TEMPO SYNC","PITCH SEQUENCE","TAIL DETAIL"};
  for(size_t i=0;i<switches.size();++i){auto& s=switches[i];s.button.setButtonText(switchesLabels[i]);addChildComponent(s.button);s.attachment=std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(p.parameters,switchesIds[i],s.button);}
  routingSelector.setComponentID("grid-routing");routingSelector.addItem("Parallel rows",1);routingSelector.addItem("Series rows",2);routingSelector.addItem("Dual mono (grid only)",3);routingSelector.addItem("Custom row mixer",4);routingSelector.setSelectedId(processor.getRoutingMode()+1,juce::dontSendNotification);routingSelector.setTooltip("Dual: left rows 1-2, right rows 3-4. Global input/post effects are bypassed. Enable GRID ENGINE.");routingSelector.onChange=[this]{processor.setRoutingMode(routingSelector.getSelectedId()-1);if(routingSelector.getSelectedId()==4){routingPanel.refresh();routingPanel.setVisible(true);routingPanel.toFront(false);}repaint();};addAndMakeVisible(routingSelector);
- presetBox.addItem("Clean ambience",2);presetBox.addItem("Crunch rhythm",3);presetBox.addItem("Lead delay",4);presetBox.setTextWhenNothingSelected("1A Virtual Cortex MAIN");presetBox.onChange=[this]{applyPreset(presetBox.getSelectedId());};addAndMakeVisible(presetBox);
+ presetBox.addItem("Clean ambience",2);presetBox.addItem("Crunch rhythm",3);presetBox.addItem("Lead delay",4);
+ presetBox.addItem("Shred Lead",5);presetBox.setComponentID("factory-preset");
+ presetBox.setTextWhenNothingSelected("1A Virtual Cortex MAIN");presetBox.onChange=[this]{applyPreset(presetBox.getSelectedId());};addAndMakeVisible(presetBox);
  for(auto* b:{&savePresetButton,&loadPresetButton,&addButton,&removeButton,&loadIRButton,&loadGridIRButton,&loadNeuralButton,&clearNeuralButton})addAndMakeVisible(*b);
  for(auto* l:{&irName,&gridIRName,&neuralName,&statusLabel}){l->setColour(juce::Label::textColourId,muted);l->setFont(juce::Font(juce::FontOptions(11.f)));addAndMakeVisible(*l);}
  for(int i=0;i<16;++i){auto& b=browserButtons[(size_t)i];b.rail=true;b.type=i==15?22:i+1;b.setTooltip(CortexBlockButton::nameFor(b.type));b.onClick=[this,i]{browserType=browserButtons[(size_t)i].type;variant=0;masterPage=(i==15);lastView=-1;updateView();};addAndMakeVisible(b);}
@@ -385,7 +387,14 @@ VirtualCortexEditor::VirtualCortexEditor(VirtualCortexProcessor& p):AudioProcess
    statusLabel.setText(ok?juce::String("Scene ")+juce::String::charToString((juce::juce_wchar)('A'+i))+(save?" stored — save preset to keep changes":" recalled"):"Scene unavailable",juce::dontSendNotification);
   };addAndMakeVisible(q);}
  for(int i=0;i<2;++i){auto& b=bankButtons[(size_t)i];b.setButtonText(i==0?"I":"II");b.onClick=[this,i]{rowBank=i;selectSlot(i*2,selectedColumn);};addAndMakeVisible(b);}
- previousPreset.onClick=[this]{int id=presetBox.getSelectedId();presetBox.setSelectedId(id<=2?4:id-1);};nextPreset.onClick=[this]{int id=presetBox.getSelectedId();presetBox.setSelectedId(id>=4?2:juce::jmax(2,id+1));};
+ previousPreset.onClick=[this]{
+  const int index=presetBox.getSelectedItemIndex();
+  presetBox.setSelectedItemIndex(index<=0?presetBox.getNumItems()-1:index-1);
+ };
+ nextPreset.onClick=[this]{
+  const int index=presetBox.getSelectedItemIndex();
+  presetBox.setSelectedItemIndex((index+1)%presetBox.getNumItems());
+ };
  directoryButton.onClick=[this]{loadPresetButton.triggerClick();};presetMenuButton.onClick=[this]{presetBox.showPopup();};stompModeButton.onClick=[this]{processor.parameters.getParameter("gridMode")->setValueNotifyingHost(1.f);lastView=-1;updateView();};
  ioButton.onClick=[this]{statusLabel.setText("I/O: "+juce::String(processor.getTotalNumInputChannels())+" inputs / "+juce::String(processor.getTotalNumOutputChannels())+" outputs. Standalone driver settings are in the application's Audio Settings menu.",juce::dontSendNotification);};
  headerStompButton.setComponentID("pedal");headerStompButton.setTooltip("Stomp mode / enable Grid engine");headerStompButton.onClick=[this]{stompModeButton.triggerClick();};
@@ -684,7 +693,15 @@ void VirtualCortexEditor::paint(juce::Graphics& g){
  }
  drawCaption(g,gridMode()?"GRID":"SERIAL",{20,836,65,24},11.f,muted);drawCaption(g,processor.getSampleRate()>0?juce::String(processor.getSampleRate()/1000.,1)+" kHz":"AUDIO",{103,836,100,24},11.f,muted);drawCaption(g,"Virtual Cortex v6.56.0",{1006,837,170,22},11.f,juce::Colour(0xff676767));
 }
-void VirtualCortexEditor::applyPreset(int index){auto set=[this](const char* id,float value){if(auto* p=processor.parameters.getParameter(id))p->setValueNotifyingHost(p->convertTo0to1(value));};if(index<2)return;set("gridMode",0.f);
+void VirtualCortexEditor::applyPreset(int index){
+ if(index==5){
+  if(processor.loadShredLeadPreset()){
+   selectSlot(0,0);
+   statusLabel.setText("Shred Lead loaded",juce::dontSendNotification);
+  }
+  return;
+ }
+ auto set=[this](const char* id,float value){if(auto* p=processor.parameters.getParameter(id))p->setValueNotifyingHost(p->convertTo0to1(value));};if(index<2)return;set("gridMode",0.f);
  if(index==2){set("drive",.12f);set("tone",.7f);set("level",.65f);set("delayMix",.12f);set("reverbMix",.25f);set("ampBias",0.f);set("delayOn",1.f);set("reverbOn",1.f);}
  if(index==3){set("drive",.48f);set("tone",.56f);set("level",.48f);set("delayMix",0.f);set("reverbMix",.04f);set("ampBias",.08f);set("delayOn",0.f);set("reverbOn",0.f);}
  if(index==4){set("drive",.73f);set("tone",.62f);set("level",.38f);set("delayTime",390.f);set("delayFeedback",.32f);set("delayMix",.22f);set("reverbMix",.15f);set("delayOn",1.f);set("reverbOn",1.f);}lastView=-1;updateView();}

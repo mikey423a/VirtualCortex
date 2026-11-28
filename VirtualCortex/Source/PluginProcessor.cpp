@@ -2,6 +2,7 @@
 #include "DSP/CoreDSP.h"
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "ShredLeadRig.h"
 #include <cmath>
 #include <cstdint>
 
@@ -141,11 +142,15 @@ void VirtualCortexProcessor::gridLoopCommand(int row,int col,unsigned command)no
  if(vc::SignalGrid::valid(row,col)&&advancedControls[row][col].type.load()==34)advancedControls[row][col].commands.fetch_or(command&63u);
 }
 unsigned VirtualCortexProcessor::gridLoopStatus(int row,int col)const noexcept{return vc::SignalGrid::valid(row,col)?advancedControls[row][col].status.load():0;}
+static void writeAdvancedState(juce::ValueTree& tree,const juce::String& prefix,int type,const vc::AdvancedValues& values) {
+ if(!vc::isAdvanced(type))return;
+ const auto& d=vc::advancedDefinitions[type-vc::firstAdvanced];
+ tree.setProperty(prefix+"advancedVersion",1,nullptr);
+ for(int i=0;i<d.count;++i)tree.setProperty(prefix+d.controls[i].id,values[i],nullptr);
+}
 void VirtualCortexProcessor::saveAdvanced(juce::ValueTree& tree,int row,int col,const juce::String& prefix)const {
  const int type=advancedControls[row][col].type.load();if(!vc::isAdvanced(type))return;
- const auto& d=vc::advancedDefinitions[type-30];const auto v=getAdvancedValues(row,col);
- tree.setProperty(prefix+"advancedVersion",1,nullptr);
- for(int i=0;i<d.count;++i)tree.setProperty(prefix+d.controls[i].id,v[i],nullptr);
+ writeAdvancedState(tree,prefix,type,getAdvancedValues(row,col));
 }
 void VirtualCortexProcessor::loadAdvanced(const juce::ValueTree& tree,int row,int col,const juce::String& prefix){
  const int type=advancedControls[row][col].type.load();if(!vc::isAdvanced(type))return;
@@ -789,6 +794,46 @@ void VirtualCortexProcessor::getStateInformation(juce::MemoryBlock& dest){
 }
 void VirtualCortexProcessor::setStateInformation(const void* data,int size){
  (void)restoreStateInformation(data,size);
+}
+bool VirtualCortexProcessor::loadShredLeadPreset(){
+ const vc::ShredLeadRig rig;
+ const auto current=parameters.copyState();
+ juce::ValueTree state(current.getType());
+ for(const auto& child:current){
+  const auto id=child.getProperty("id").toString();
+  if(id.isEmpty())continue;
+  if(auto* parameter=parameters.getParameter(id)){
+   auto value=child.createCopy();
+   const float normalized=id=="gridMode"?1.f:parameter->getDefaultValue();
+   value.setProperty("value",parameter->convertFrom0to1(normalized),nullptr);
+   state.addChild(value,-1,nullptr);
+  }
+ }
+ const auto grid=vc::encodeGrid(rig.grid);
+ state.setProperty("gridV1",juce::String::toHexString(grid.data(),static_cast<int>(grid.size()),0),nullptr);
+ int laneMask=0;
+ for(std::size_t row=0;row<rig.lanes.size();++row)
+  if(rig.lanes[row])laneMask|=1<<row;
+ state.setProperty("gridLanes",laneMask,nullptr);
+ state.setProperty("routingMode",static_cast<int>(rig.mode),nullptr);
+ for(int row=0;row<static_cast<int>(vc::SignalGrid::rows);++row){
+  for(int col=0;col<static_cast<int>(vc::SignalGrid::columns);++col){
+   const auto p=row==0?rig.slots[col]:vc::SlotParameters{};
+   const auto key="slot_"+juce::String(row)+"_"+juce::String(col)+"_";
+   state.setProperty(key+"drive",p.drive,nullptr);
+   state.setProperty(key+"mix",p.mix,nullptr);
+   state.setProperty(key+"time",p.time,nullptr);
+   state.setProperty(key+"feedback",p.feedback,nullptr);
+   state.setProperty(key+"rate",p.rate,nullptr);
+   state.setProperty(key+"depth",p.depth,nullptr);
+   if(row==0&&col<static_cast<int>(rig.blocks.size()))
+    writeAdvancedState(state,key+"advanced_",static_cast<int>(rig.blocks[col]),rig.advanced[col]);
+  }
+ }
+ auto xml=state.createXml();
+ juce::MemoryBlock data;
+ copyXmlToBinary(*xml,data);
+ return restoreStateInformation(data.getData(),static_cast<int>(data.getSize()));
 }
 bool VirtualCortexProcessor::restoreStateInformation(const void* data,int size){
  if(data==nullptr||size<=0)return false;

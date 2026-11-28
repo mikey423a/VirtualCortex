@@ -6,6 +6,12 @@ The existing workflow builds standalone EXE/VST3 with MSVC on Windows Server 202
 
 Current fullscreen uses the full display width at 2560x1440; controls preserve rounded-square blocks and circular knobs. F11 toggles standalone fullscreen and Esc restores windowed mode. See current routing notes for limitations. The historical notes below describe earlier versions and do not supersede the current status.
 
+## Shred Lead factory rig (6.56 candidate)
+
+Choose **Shred Lead** from the preset dropdown to load Tight High Gain, Cabinet, Low/High Cut, Grid Stereo Delay and Stereo Plate Reverb in series. Save your current rig before switching. Use a bridge humbucker as a starting point. Lower Gain and raise Tight if the bottom strings get loose, or lower Tight and raise Gain slightly for a lower-output pickup. The Cabinet works with its built-in filter and can also load your own IR.
+
+See [Shred Lead verification](../validation/SHRED-LEAD-6.56.md).
+
 ## Advanced effects in the offline WAV renderer (6.55 candidate)
 
 Use the exact grid device name in quotes. The optional `advanced` line sets a control by ID in native units. Switches take `0` or `1`. The renderer uses the effect defaults for omitted controls.
