@@ -791,6 +791,34 @@ static void checkVoicings(){
  check(!event(0x91,24,127),"Wrong channel accepted");
  event(0x90,55,0);event(0x80,64,100);keys.apply(v);check(v[11]==40,"Released key retained");
  event(0xb0,123,0);v=original;v[13]=1;keys.apply(v);check(v[7]==47,"Panic lost saved chord");
+ auto sounding=[&](int first,int second){
+  auto pitches=original;
+  pitches[13]=1;
+  keys.apply(pitches);
+  return pitches[6]==first&&pitches[7]==second;
+ };
+ event(0x90,60,100);event(0x90,60,80);event(0x90,67,90);
+ event(0x80,60,0);
+ check(sounding(60,67),"First release cut a repeated pitch");
+ event(0xb0,64,64);event(0x90,60,0);
+ check(sounding(60,67),"Pedal failed to hold released pitch");
+ event(0xb1,64,0);
+ check(sounding(60,67),"Other channel lifted sustain");
+ event(0x90,60,90);event(0xb0,64,63);
+ check(sounding(60,67),"Lifting pedal cut a restruck pitch");
+ event(0x80,60,0);
+ check(sounding(67,67),"Restruck pitch remained latched");
+ event(0xb0,64,127);event(0x80,67,0);event(0x90,52,50);
+ event(0xb0,121,0);
+ check(sounding(52,52),"Controller reset lost held pitch or kept pedal latch");
+ for(int panic:{120,123}){
+  event(0xb0,64,127);event(0x90,60,100);event(0x80,60,0);
+  event(0xb0,static_cast<unsigned char>(panic),0);
+  check(sounding(40,47),"Panic retained a pedal-held pitch");
+  event(0x90,71,100);event(0x80,71,0);
+  check(sounding(40,47),"Panic left the pedal engaged");
+ }
+
 }
 
 static void checkChordalResonator(double rate){

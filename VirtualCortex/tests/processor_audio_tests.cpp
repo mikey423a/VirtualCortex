@@ -56,7 +56,7 @@ int runProcessorAudioTests(){
   check(folder.createDirectory().wasOk(),"Fixture directory failed");
   struct Cleanup {juce::File dir;~Cleanup(){dir.deleteRecursively();}} cleanup{folder};
   {
-   auto render=[](int channel,bool follow,bool split=false){
+   auto render=[](int channel,bool follow,bool split=false,int sequence=0){
     auto p=std::make_unique<VirtualCortexProcessor>();
     layout(*p,1,2);grid(*p,vc::BlockType::ChordalResonator);prepare(*p);
     check(p->acceptsMidi(),"Host MIDI input unavailable");
@@ -71,7 +71,13 @@ int runProcessorAudioTests(){
       midi.clear();
       if(eventAt>=offset&&eventAt<offset+length){
        if(block==1)midi.addEvent(juce::MidiMessage::noteOn(channel,69,(juce::uint8)100),eventAt-offset);
-       if(block==9)midi.addEvent(juce::MidiMessage::allNotesOff(channel),eventAt-offset);
+       if(sequence==1){
+        if(block==2)midi.addEvent(juce::MidiMessage::noteOn(channel,69,(juce::uint8)80),eventAt-offset);
+        if(block==3)midi.addEvent(juce::MidiMessage::noteOff(channel,69),eventAt-offset);
+        if(block==4)midi.addEvent(juce::MidiMessage::controllerEvent(channel,64,127),eventAt-offset);
+        if(block==5)midi.addEvent(juce::MidiMessage::noteOff(channel,69),eventAt-offset);
+        if(block==9)midi.addEvent(juce::MidiMessage::controllerEvent(channel,64,0),eventAt-offset);
+       }else if(block==9)midi.addEvent(juce::MidiMessage::allNotesOff(channel),eventAt-offset);
       }
       for(int i=0;i<length;++i)audio.setSample(0,i,.25f*std::sin(.035f*(block*128+offset+i)));
       p->processBlock(audio,midi);
@@ -88,6 +94,10 @@ int runProcessorAudioTests(){
    check(std::equal(disabled.begin(),disabled.begin()+165,enabled.begin()),"Chord retuned before MIDI offset");
    check(enabled!=disabled,"Host note did not retune resonator");
    check(enabled==render(1,true,true),"In-block MIDI and host-boundary events produced different audio");
+   // Same sounding pitch throughout: two key presses, two releases and a sustain pedal
+   // must render exactly like one held note released at the pedal-up sample.
+   check(enabled==render(1,true,false,1),"Repeated key or sustain changed the sounding chord early");
+   check(enabled==render(1,true,true,1),"Pedal release timing depends on host buffer boundaries");
    auto p=std::make_unique<VirtualCortexProcessor>();
    grid(*p,vc::BlockType::ChordalResonator);prepare(*p);
    p->applyResonatorShape(0,0,0);

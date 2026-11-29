@@ -1,5 +1,7 @@
 #pragma once
 #include "AdvancedGridParameters.h"
+#include <limits>
+#include <bitset>
 
 namespace vc {
 inline void applyResonatorShape(AdvancedValues& values,int shape) noexcept {
@@ -16,22 +18,44 @@ public:
  bool event(const unsigned char* data,int size) noexcept {
   if(size!=3)return false;
   const int status=data[0],key=data[1];
-  if(status==0xb0 && (key==120||key==123)){held={};return true;}
+  if(status==0xb0){
+   if(key==120||key==123){
+    // A host panic always restores the stored tuning, even with the pedal down.
+    *this={};
+    return true;
+   }
+   if(key!=64&&key!=121)return false;
+   const bool nextPedal=key==64&&data[2]>=64;
+   if(pedalDown==nextPedal)return false;
+   pedalDown=nextPedal;
+   if(pedalDown)return false;
+   const bool changed=latched.any();
+   latched.reset();
+   return changed;
+  }
   if(key>127 || (status!=0x80 && status!=0x90))return false;
-  const bool down=status==0x90 && data[2]>0;
-  if(held[key]==down)return false;
-  held[key]=down;
-  return true;
+  auto& count=presses[key];
+  if(status==0x90&&data[2]>0){
+   const bool wasSounding=count!=0||latched[key];
+   if(count<std::numeric_limits<unsigned>::max())++count;
+   latched.reset(key);
+   return !wasSounding;
+  }
+  if(count==0||--count!=0)return false;
+  latched.set(key,pedalDown);
+  return !pedalDown;
  }
  void apply(AdvancedValues& v) const noexcept {
   if(v[13]<.5f)return;
   std::array<int,6> notes{};
   int count=0;
   for(int key=0;key<128 && count<6;++key)
-   if(held[key])notes[count++]=key;
+   if(presses[key]||latched[key])notes[count++]=key;
   if(count)for(int i=0;i<6;++i)v[6+i]=float(notes[i%count]);
  }
 private:
- std::array<bool,128> held{};
+ std::array<unsigned,128> presses{};
+ std::bitset<128> latched;
+ bool pedalDown=false;
 };
 }
