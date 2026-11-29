@@ -56,7 +56,7 @@ int runProcessorAudioTests(){
   check(folder.createDirectory().wasOk(),"Fixture directory failed");
   struct Cleanup {juce::File dir;~Cleanup(){dir.deleteRecursively();}} cleanup{folder};
   {
-   auto render=[](int channel,bool follow){
+   auto render=[](int channel,bool follow,bool split=false){
     auto p=std::make_unique<VirtualCortexProcessor>();
     layout(*p,1,2);grid(*p,vc::BlockType::ChordalResonator);prepare(*p);
     check(p->acceptsMidi(),"Host MIDI input unavailable");
@@ -64,13 +64,21 @@ int runProcessorAudioTests(){
     const auto saved=p->getAdvancedValues(0,0);
     juce::AudioBuffer<float> audio(2,128);juce::MidiBuffer midi;std::vector<float> output;
     for(int block=0;block<12;++block){
-     midi.clear();
-     if(block==1)midi.addEvent(juce::MidiMessage::noteOn(channel,69,(juce::uint8)100),37);
-     if(block==9)midi.addEvent(juce::MidiMessage::allNotesOff(channel),13);
-     for(int i=0;i<128;++i)audio.setSample(0,i,.25f*std::sin(.035f*(block*128+i)));
-     p->processBlock(audio,midi);
-     check(midi.isEmpty(),"Input MIDI echoed to output");
-     output.insert(output.end(),audio.getReadPointer(0),audio.getReadPointer(0)+128);
+     const int eventAt=block==1?37:block==9?13:0;
+     for(int offset=0;offset<128;){
+      const int length=(split&&eventAt>offset)?eventAt-offset:128-offset;
+      audio.setSize(2,length,false,false,true);
+      midi.clear();
+      if(eventAt>=offset&&eventAt<offset+length){
+       if(block==1)midi.addEvent(juce::MidiMessage::noteOn(channel,69,(juce::uint8)100),eventAt-offset);
+       if(block==9)midi.addEvent(juce::MidiMessage::allNotesOff(channel),eventAt-offset);
+      }
+      for(int i=0;i<length;++i)audio.setSample(0,i,.25f*std::sin(.035f*(block*128+offset+i)));
+      p->processBlock(audio,midi);
+      check(midi.isEmpty(),"Input MIDI echoed to output");
+      output.insert(output.end(),audio.getReadPointer(0),audio.getReadPointer(0)+length);
+      offset+=length;
+     }
     }
     check(p->getAdvancedValues(0,0)==saved,"Incoming MIDI overwrote saved voicing");
     return output;
@@ -79,6 +87,24 @@ int runProcessorAudioTests(){
    check(disabled==other,"Unselected MIDI channel retuned chord");
    check(std::equal(disabled.begin(),disabled.begin()+165,enabled.begin()),"Chord retuned before MIDI offset");
    check(enabled!=disabled,"Host note did not retune resonator");
+   check(enabled==render(1,true,true),"In-block MIDI and host-boundary events produced different audio");
+   auto p=std::make_unique<VirtualCortexProcessor>();
+   grid(*p,vc::BlockType::ChordalResonator);prepare(*p);
+   p->applyResonatorShape(0,0,0);
+   p->setAdvancedValue(0,0,12,-7);p->setAdvancedValue(0,0,13,1);
+   const auto expected=p->getAdvancedValues(0,0);
+   const auto saved=state(*p);
+   auto xml=juce::AudioProcessor::getXmlFromBinary(saved.getData(),(int)saved.getSize());
+   check(xml&&xml->hasAttribute("slot_0_0_advanced_crMidi"),"Missing resonator state");
+   xml->removeAttribute("slot_0_0_advanced_crMidi");
+   xml->removeAttribute("slot_0_0_advanced_crTranspose");
+   juce::MemoryBlock legacy;
+   juce::AudioProcessor::copyXmlToBinary(*xml,legacy);
+   restore(*p,legacy);
+   auto old=expected;old[12]=old[13]=0;
+   check(p->getAdvancedValues(0,0)==old,"Legacy recall changed notes or enabled MIDI/transpose");
+   restore(*p,saved);
+   check(p->getAdvancedValues(0,0)==expected,"Resonator voicing recall lost settings");
   }
   // Host BPM wins over manual fallback; synchronized output matches equal manual ms.
   {

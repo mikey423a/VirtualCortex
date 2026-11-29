@@ -28,6 +28,30 @@ int main(int argc,char** argv){
    auto out=dir.getChildFile(name).createOutputStream();require(out!=nullptr,"PNG output failed");
    juce::PNGImageFormat png;require(png.writeImageToStream(image,*out),"PNG encoder failed");
   };
+  if(argc>2&&juce::String(argv[2])=="--voicing-only"){
+   processor->parameters.getParameter("gridMode")->setValueNotifyingHost(1.f);
+   editor->selectSlot(2,7);
+   require(editor->insertBlock(int(vc::BlockType::ChordalResonator)),"Chordal Resonator insertion failed");
+   editor->setEditorsVisible(true);
+   auto* panel=editor->findChildWithID("advanced-grid-editor");
+   require(panel&&panel->isVisible(),"Resonator editor hidden");
+   auto* next=dynamic_cast<juce::Button*>(panel->findChildWithID("advanced-next"));
+   require(next&&next->isEnabled(),"Voicing page unavailable");next->onClick();
+   auto* shapes=dynamic_cast<juce::ComboBox*>(panel->findChildWithID("chord-shape"));
+   require(shapes&&shapes->isVisible(),"Chord menu hidden");
+   shapes->setSelectedId(1,juce::sendNotificationSync);
+   require(processor->getAdvancedValues(2,7)[10]==55,"Minor 9 action failed");
+   juce::ToggleButton* follow=nullptr;
+   for(auto* child:panel->getChildren())if(child->isVisible()&&child->getComponentID()=="advanced-crMidi")
+    follow=dynamic_cast<juce::ToggleButton*>(child);
+   require(follow&&follow->getButtonText()=="OFF","Disabled MIDI follow caption incorrect");
+   processor->setAdvancedValue(2,7,13,1.f);editor->setEditorsVisible(true);
+   require(follow->getToggleState()&&follow->getButtonText()=="ON","Enabled MIDI follow caption incorrect");
+   processor->setAdvancedValue(2,7,13,0.f);editor->setEditorsVisible(true);
+   capture("chord-voicing-2560.png",2560,1440);
+   capture("chord-voicing-822.png",822,600);
+   return 0;
+  }
   {
    auto* openCatalog=dynamic_cast<juce::Button*>(editor->findChildWithID("catalog-toggle"));
    auto* catalog=dynamic_cast<DeviceCatalogPanel*>(editor->findChildWithID("device-catalog-panel"));
@@ -338,6 +362,11 @@ int main(int argc,char** argv){
       require(shapes&&shapes->isVisible()&&panel->getLocalBounds().contains(shapes->getBounds()),"Chord shape selector missing");
       shapes->setSelectedId(1,juce::sendNotificationSync);
       require(processor->getAdvancedValues(2,7)[10]==55,"Minor 9 shape did not retune voice five");
+      for(const int width:{2560,822}){
+       capture("chord-voicing-"+juce::String(width)+".png",width,width==2560?1440:600);
+       require(shapes->isVisible()&&panel->getLocalBounds().contains(shapes->getBounds()),"Voicing selector clipped");
+       require(!shapes->getBounds().intersects(previous->getBounds()),"Voicing selector overlaps page navigation");
+      }
      }
      if(layout.name){
       require(previous->getButtonText()==vc::advancedEditorPage(type,0).name&&

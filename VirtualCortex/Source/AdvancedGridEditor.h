@@ -58,6 +58,8 @@ private:
    if(rebind||(!sliders[i].isMouseButtonDown()&&!sliders[i].hasKeyboardFocus(true)))
     sliders[i].setValue(value,juce::dontSendNotification);
    toggles[i].setToggleState(value>.5f,juce::dontSendNotification);
+   if(type==int(vc::BlockType::ChordalResonator)&&currentPage.indices[i]==13)
+    toggles[i].setButtonText(value>.5f?"ON":"OFF");
   }
   refreshing=false;
   repaint();
