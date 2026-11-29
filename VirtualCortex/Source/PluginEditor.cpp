@@ -245,10 +245,9 @@ public:
 };
 }
 juce::Rectangle<float> CortexBlockButton::tileBounds() const {
- const bool expanded=getHeight()>100;
  const auto bounds=getLocalBounds().toFloat();
- const float side=expanded?juce::jmin(76.f,bounds.getWidth()-18.f):bounds.getHeight()-8.f;
- return juce::Rectangle<float>(side,side).withCentre({bounds.getCentreX(),expanded?47.f:bounds.getCentreY()});
+ const float side=juce::jmin(iconSize,bounds.getWidth()-12.f);
+ return juce::Rectangle<float>(side,side).withCentre({bounds.getCentreX(),iconCentre});
 }
 void CortexBlockButton::resized(){
  if(!removeBadge)return;
@@ -262,16 +261,6 @@ void CortexBlockButton::paintButton(juce::Graphics& g,bool over,bool){
   if(selected){g.setColour(mint);g.fillRect(0,12,2,getHeight()-24);}
   drawIcon(g,{bounds.getCentreX()-12,bounds.getCentreY()-12,24,24},type,selected?juce::Colours::white:juce::Colour(0xff66696b));return;
  }
- if(stomp){
-  const juce::uint32 tileColours[]={0xff292929,0xff241a12,0xff241a12,0xff162522,0xff131a22,0xff162522,0xff292929,0xff131a22};
-  g.setColour(selected?mint:juce::Colour(tileColours[juce::jlimit(0,7,type)]));g.fillRect(bounds);
-  g.setColour(juce::Colour(0xff050505));g.drawRect(bounds,1.f);
-  const auto ink=selected?juce::Colours::black:juce::Colours::white;
-  drawCaption(g,caption,{getWidth()-27,6,23,25},20.f,selected?juce::Colour(0xff316f63):muted,juce::Justification::centred);
-  auto box=juce::Rectangle<float>(48,48).withCentre({bounds.getCentreX(),43.f});g.setColour(selected?juce::Colour(0xff073d34):colour);g.drawRoundedRectangle(box,12.f,selected?3.f:1.5f);drawIcon(g,box.reduced(10),type,ink);
-  drawCaption(g,type?nameFor(type):"Empty slot",{8,75,getWidth()-16,31},16.f,ink,juce::Justification::centred);return;
- }
- const bool expanded=getHeight()>100;
  if(type==0&&!selected&&!over)return;
  const auto box=tileBounds();
  const float side=box.getWidth(),corner=side*.22f;
@@ -282,14 +271,14 @@ void CortexBlockButton::paintButton(juce::Graphics& g,bool over,bool){
  g.drawRoundedRectangle(box,corner,selected?side*.075f:side*.035f);
  drawIcon(g,box.reduced(side*.19f),type,blockEnabled?juce::Colours::white:muted);
  if(hasKeyboardFocus(false)){g.setColour(mint.withAlpha(.7f));g.drawRoundedRectangle(box.expanded(2),corner+2,1.f);}
- if(expanded&&type&&selected){
-  const float width=juce::jmin(bounds.getWidth()-4.f,juce::jmax(side,14.f+7.f*nameFor(type).length()));
-  const auto label=juce::Rectangle<float>(width,20.f).withCentre({box.getCentreX(),box.getBottom()+12.f});
-  g.setColour(juce::Colour(0xff383736));g.fillRoundedRectangle(label,4.f);
-  drawCaption(g,nameFor(type),label.toNearestInt(),12.f,juce::Colours::white,juce::Justification::centred,true);
+ if(type){
+  const int y=static_cast<int>(std::ceil(box.getBottom()))+3;
+  const juce::Rectangle<int> label(3,y,getWidth()-6,30);
+  g.setFont(juce::Font(juce::FontOptions(14.f,juce::Font::bold)));
+  g.setColour(blockEnabled?juce::Colours::white:muted);
+  g.drawFittedText(nameFor(type),label,juce::Justification::centred,2,.85f);
+  if(!blockEnabled)drawCaption(g,inactiveCaption(),{2,label.getBottom(),getWidth()-4,13},10.f,muted,juce::Justification::centred);
  }
- if(expanded&&type&&!blockEnabled)
-  drawCaption(g,inactiveCaption(),{2,116,getWidth()-4,16},10.f,muted,juce::Justification::centred);
 }
 VirtualCortexEditor::VirtualCortexEditor(VirtualCortexProcessor& p):AudioProcessorEditor(&p),processor(p){
  setLookAndFeel(&look);
@@ -341,7 +330,6 @@ VirtualCortexEditor::VirtualCortexEditor(VirtualCortexProcessor& p):AudioProcess
    b.removeBadge->onClick=[this,r,c]{if(selectedRow==r&&selectedColumn==c)insertBlock(0);};
    b.onGridDrop=[this,r,c](const juce::MouseEvent& e){moveGridSlotToPosition(r,c,e.getEventRelativeTo(this).position);};b.setTooltip("Drag to move; dropping on another block swaps both devices.");addAndMakeVisible(b);}
  }
- for(int c=0;c<8;++c){auto& b=stomps[(size_t)c];b.stomp=true;b.caption=juce::String::charToString((juce::juce_wchar)('A'+c));b.onClick=[this,c]{selectSlot(selectedRow,c);toggleSelectedSlot();};addAndMakeVisible(b);}
  for(int i=0;i<6;++i){auto& s=slotSliders[(size_t)i];s.setRange(0.,1.,.001);s.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);s.setTextBoxStyle(juce::Slider::NoTextBox,false,0,0);s.setComponentID("slot-param-"+juce::String(i));s.valueFromTextFunction=[this,i](const juce::String& text){double v=text.getDoubleValue();if(i>=82)return (i==82||i==96||i==97||i==100)?v/100.:v;if(i>=72)return (i==73||i==78||i==79)?v/100.:v;if(i>=55)return ((i-55)%4==0&&i<71)?v:v/100.;
    const int type=currentType();
    if(type==1){
@@ -413,11 +401,10 @@ VirtualCortexEditor::VirtualCortexEditor(VirtualCortexProcessor& p):AudioProcess
   const int index=presetBox.getSelectedItemIndex();
   presetBox.setSelectedItemIndex((index+1)%presetBox.getNumItems());
  };
- directoryButton.onClick=[this]{loadPresetButton.triggerClick();};presetMenuButton.onClick=[this]{presetBox.showPopup();};stompModeButton.onClick=[this]{processor.parameters.getParameter("gridMode")->setValueNotifyingHost(1.f);lastView=-1;updateView();};
+ directoryButton.onClick=[this]{loadPresetButton.triggerClick();};headerStompButton.onClick=[this]{processor.parameters.getParameter("gridMode")->setValueNotifyingHost(1.f);lastView=-1;updateView();};
  ioButton.onClick=[this]{statusLabel.setText("I/O: "+juce::String(processor.getTotalNumInputChannels())+" inputs / "+juce::String(processor.getTotalNumOutputChannels())+" outputs. Standalone driver settings are in the application's Audio Settings menu.",juce::dontSendNotification);};
- headerStompButton.setComponentID("pedal");headerStompButton.setTooltip("Stomp mode / enable Grid engine");headerStompButton.onClick=[this]{stompModeButton.triggerClick();};
- for(auto* b:{&headerStompButton,&previousPreset,&nextPreset,&directoryButton,&ioButton,&presetMenuButton,&stompModeButton})addAndMakeVisible(*b);
- for(int r=0;r<4;++r)rowSelector.addItem("ROW "+juce::String(r+1),r+1);rowSelector.setSelectedId(1,juce::dontSendNotification);rowSelector.onChange=[this]{selectSlot(rowSelector.getSelectedId()-1,selectedColumn);};addAndMakeVisible(rowSelector);
+ headerStompButton.setComponentID("pedal");headerStompButton.setTooltip("Stomp mode / enable Grid engine");
+ for(auto* b:{&headerStompButton,&previousPreset,&nextPreset,&directoryButton,&ioButton})addAndMakeVisible(*b);
  editorsButton.setComponentID("editors-toggle");editorsButton.onClick=[this]{setEditorsVisible(!editorsVisible);};addAndMakeVisible(editorsButton);
  trackingPageButton.setComponentID("tracking-page");trackingPageButton.onClick=[this]{trackingPage=1-trackingPage;lastView=-1;updateView();};addAndMakeVisible(trackingPageButton);
  addChildComponent(advancedEditor);
@@ -477,7 +464,7 @@ std::vector<int> VirtualCortexEditor::visibleKnobs() const{
 std::vector<int> VirtualCortexEditor::visibleSlotControls() const{
  switch(currentType()){case 1:return {0,1,2,3};case 30:case 31:case 32:case 33:case 34:case 35:case 36:return {};case 2:return processor.isGridNAM(selectedRow,selectedColumn)?std::vector<int>{0,1}:std::vector<int>{0};case 5:if(processor.getGridSlotParameters((size_t)selectedRow,(size_t)selectedColumn).repeatFx)return {2,3,1,0,5,4};return {1,2,3};case 6:return {1};case 7:return {4,5};case 8:return {0,3,4,5,2,1};case 9:case 10:return {0,4,5,1};case 11:case 12:case 13:return {4,5,2,3,1};case 14:return {0,2,3,4,5,1};case 15:return {0,2,5,1};case 16:return {4,5,2,1};case 17:return {4,5,1};case 18:return {0,3};case 19:return {0,2,1};case 20:return {0,2,3,4,5,1};case 21:return {2,3,4,5,1};default:return {};}
 }
-void VirtualCortexEditor::selectSlot(int row,int col){if(!vc::SignalGrid::valid((size_t)row,(size_t)col))return;selectedWireSource=selectedWireDestination=-1;selectedRow=row;selectedColumn=col;rowBank=row/2;rowSelector.setSelectedId(row+1,juce::dontSendNotification);masterPage=false;repaint();const auto grid=processor.getEditableGrid();const int type=(int)grid.get((size_t)row,(size_t)col)->type;if(type)browserType=type;lastView=-1;refreshSlotControls();updateView();}
+void VirtualCortexEditor::selectSlot(int row,int col){if(!vc::SignalGrid::valid((size_t)row,(size_t)col))return;selectedWireSource=selectedWireDestination=-1;selectedRow=row;selectedColumn=col;rowBank=row/2;masterPage=false;repaint();const auto grid=processor.getEditableGrid();const int type=(int)grid.get((size_t)row,(size_t)col)->type;if(type)browserType=type;lastView=-1;refreshSlotControls();updateView();}
 bool VirtualCortexEditor::insertBlock(int type){if(type<0||(type>21&&!vc::isAdvanced(type)))return false;bool ok=processor.setGridBlock((size_t)selectedRow,(size_t)selectedColumn,{(vc::BlockType)type,true});masterPage=false;if(type)browserType=type;lastView=-1;updateView();statusLabel.setText(gridMode()?"Block updated":"Block updated. Enable GRID ENGINE to hear the grid.",juce::dontSendNotification);return ok;}
 bool VirtualCortexEditor::toggleSelectedSlot(){const auto grid=processor.getEditableGrid();const auto slot=*grid.get((size_t)selectedRow,(size_t)selectedColumn);if(slot.type==vc::BlockType::Empty)return false;bool ok=processor.setGridBlock((size_t)selectedRow,(size_t)selectedColumn,{slot.type,!slot.enabled});refreshGridControls();return ok;}
 void VirtualCortexEditor::refreshGridControls(){
@@ -489,7 +476,6 @@ void VirtualCortexEditor::refreshGridControls(){
   if(!custom||!(selectedRoute.sources&(2u<<selectedWireSource))||selectedRoute.sourceTaps[(std::size_t)selectedWireSource]!=selectedWireTap||selectedRoute.entryColumn!=selectedWireEntry){selectedWireSource=selectedWireDestination=-1;repaint();}
  }
  for(int r=0;r<4;++r){routeButtons[r].setButtonText(custom?(routes.rows[r].output?"OUT":"BUS"):"ROUTE");routeButtons[r].setToggleState(gridMode()&&processor.isGridLaneEnabled(r)&&custom&&routes.rows[r].output,juce::dontSendNotification);}const auto grid=processor.getEditableGrid();for(int r=0;r<4;++r){laneButtons[(size_t)r].setToggleState(processor.isGridLaneEnabled((size_t)r),juce::dontSendNotification);for(int c=0;c<8;++c){const auto slot=*grid.get((size_t)r,(size_t)c);auto& b=gridCells[(size_t)r][(size_t)c];b.type=(int)slot.type;b.gridEngineOff=!gridMode();b.routingSkipped=custom&&c<routes.rows[r].entryColumn;b.blockEnabled=gridMode()&&slot.enabled&&processor.isGridLaneEnabled((size_t)r)&&!b.routingSkipped;b.selected=r==selectedRow&&c==selectedColumn;b.removeBadge->setVisible(b.selected&&b.type!=0);b.removeBadge->setColour(juce::TextButton::buttonColourId,CortexBlockButton::colourFor(b.type).brighter(.4f));b.caption=juce::String::charToString((juce::juce_wchar)('A'+c));const auto description="Row "+juce::String(r+1)+", slot "+b.caption+": "+CortexBlockButton::nameFor((int)slot.type)+(!gridMode()?" (grid engine off)":b.routingSkipped?" (skipped by routing)":b.blockEnabled?"":" (bypassed)");b.setName(description);b.setTooltip(description+". Drag to move; select to edit.");b.repaint();}}
- for(int c=0;c<8;++c){const auto slot=*grid.get((size_t)selectedRow,(size_t)c);auto& b=stomps[(size_t)c];b.type=(int)slot.type;b.blockEnabled=slot.enabled;b.selected=c==selectedColumn;b.repaint();}
  for(int c=0;c<8;++c)quickSelectors[(size_t)c].setToggleState(c==processor.selectedScene(),juce::dontSendNotification);
  slotEnabled.setToggleState(grid.get((size_t)selectedRow,(size_t)selectedColumn)->enabled,juce::dontSendNotification);
 }
@@ -563,9 +549,9 @@ void VirtualCortexEditor::resized(){
      && !controls.empty()&&controls.size()<=4;
  gridLayout={};
  if(!editorsVisible)gridLayout={153,160,134,84,47.f,0};
- else if(fitsOneRow)gridLayout={132,74,68,58,34.f,112};
+ else if(fitsOneRow)gridLayout={132,134,128,60,36.f,112};
  const int offset=gridLayout.parameterOffset;
- browserArea={53,78,240,752};gridArea={302,gridLayout.top,872,4*gridLayout.step};parameterArea={302,318+offset,872,272-offset};stompArea={474,598,700,232};
+ browserArea={53,78,240,752};gridArea={302,gridLayout.top,872,4*gridLayout.step};parameterArea={302,558+offset,872,272-offset};
  previousPreset.setBounds(302,78,35,36);nextPreset.setBounds(339,78,35,36);presetBox.setBounds(376,78,340,36);savePresetButton.setBounds(718,78,35,36);loadPresetButton.setBounds(755,78,34,36);
  for(int i=0;i<8;++i)quickSelectors[(size_t)i].setBounds(798+i*38,78,35,36);headerStompButton.setBounds(1106,78,68,36);
  bankButtons[0].setBounds(224,37,25,27);bankButtons[1].setBounds(253,37,25,27);directoryButton.setBounds(638,30,142,44);ioButton.setBounds(1046,35,32,32);switches[6].button.setBounds(976,35,32,32);switches[9].button.setBounds(354,837,120,24);
@@ -575,12 +561,12 @@ void VirtualCortexEditor::resized(){
  addButton.setBounds(62,789,224,31);
  bankButtons[0].setVisible(false);bankButtons[1].setVisible(false);
  const int rowStep=gridLayout.step,rowTop=gridLayout.top;
- for(int r=0;r<4;++r){laneButtons[(size_t)r].setVisible(true);laneButtons[(size_t)r].setBounds(302,rowTop+r*rowStep+5,49,gridLayout.endpointHeight);for(int c=0;c<8;++c){auto& cell=gridCells[(size_t)r][(size_t)c];cell.setVisible(true);cell.setBounds(363+c*93,rowTop+r*rowStep,94,gridLayout.cellHeight);}}
+ for(int r=0;r<4;++r){laneButtons[(size_t)r].setVisible(true);laneButtons[(size_t)r].setBounds(302,rowTop+r*rowStep+5,49,gridLayout.endpointHeight);for(int c=0;c<8;++c){auto& cell=gridCells[(size_t)r][(size_t)c];cell.iconCentre=gridLayout.centre;cell.iconSize=editorsVisible?(fitsOneRow?64.f:52.f):76.f;cell.setVisible(true);cell.setBounds(363+c*93,rowTop+r*rowStep,94,gridLayout.cellHeight);}}
  routingSelector.setBounds(638,35,165,32);directoryButton.setVisible(false);catalogButton.setBounds(511,35,115,32);catalogPanel.setBounds(53,78,1121,752);routingPanel.setBounds(53,78,1121,752);
  for(int r=0;r<4;++r)routeButtons[r].setBounds(1124,rowTop+r*rowStep+5,49,gridLayout.endpointHeight);
  fullScreenButton.setBounds(805,35,162,32);
  editorsButton.setButtonText(editorsVisible?"HIDE EDITORS":"SHOW EDITORS");editorsButton.setBounds(205,837,140,24);
- advancedEditor.setBounds(302,354,872,236);advancedEditor.setVisible(editorsVisible&&gridMode()&&!masterPage&&vc::isAdvanced(currentType()));
+ advancedEditor.setBounds(302,594,872,236);advancedEditor.setVisible(editorsVisible&&gridMode()&&!masterPage&&vc::isAdvanced(currentType()));
  for(std::size_t index=0;index<controls.size();++index){
   const auto i=static_cast<std::size_t>(controls[index]);
   const auto cell=gridLayout.parameterCell(static_cast<int>(index));
@@ -592,31 +578,29 @@ void VirtualCortexEditor::resized(){
   label.setBounds(value);
  }
  for(auto& sw:switches)
-  if(&sw!=&switches[6]&&&sw!=&switches[9])sw.button.setBounds(1137,318,36,35);
- slotEnabled.setBounds(1137,318+offset,36,35);
- const juce::Rectangle<int> headerSwitch(918,319+offset,210,32);
- const juce::Rectangle<int> lowerSwitch(838,492,245,32);
+  if(&sw!=&switches[6]&&&sw!=&switches[9])sw.button.setBounds(1137,558,36,35);
+ slotEnabled.setBounds(1137,558+offset,36,35);
+ const juce::Rectangle<int> headerSwitch(918,559+offset,210,32);
+ const juce::Rectangle<int> lowerSwitch(838,732,245,32);
  adjustableGateButton.setBounds(headerSwitch);
  repeatFxButton.setBounds(gridLayout.hasSingleParameterRow()?headerSwitch:lowerSwitch);
  detailedModulationButton.setBounds(gridLayout.hasSingleParameterRow()?headerSwitch:lowerSwitch);
- switches[10].button.setBounds(1137,318,36,35);for(int i=11;i<14;++i)switches[(std::size_t)i].button.setBounds(650+(i-11)*170,489,165,34);
- for(int i=0;i<3;++i){stereoPages[(std::size_t)i].setBounds(650+i*170,537,165,32);reverbPages[(std::size_t)i].setBounds(650+i*170,537,165,32);}
- for(int i=0;i<4;++i)echoPages[i].setBounds(480+i*170,537,165,32);
- for(int i=0;i<6;++i)loopButtons[i].setBounds(310+i*142,537,136,32);switches[19].button.setBounds(1000,489,165,34);switches[17].button.setComponentID("power");switches[18].button.setComponentID("power");
- switches[25].button.setBounds(825,489,170,34);switches[25].button.setComponentID("crusher-pitch");
- switches[23].button.setBounds(1000,489,165,34);switches[24].button.setBounds(1000,489,165,34);switches[23].button.setComponentID("interval-sync");switches[24].button.setComponentID("crusher-sync");
- trackingPageButton.setBounds(1000,537,165,32);switches[21].button.setBounds(1000,489,165,34);switches[20].button.setComponentID("power");switches[22].button.setComponentID("power");
+ switches[10].button.setBounds(1137,558,36,35);for(int i=11;i<14;++i)switches[(std::size_t)i].button.setBounds(650+(i-11)*170,729,165,34);
+ for(int i=0;i<3;++i){stereoPages[(std::size_t)i].setBounds(650+i*170,777,165,32);reverbPages[(std::size_t)i].setBounds(650+i*170,777,165,32);}
+ for(int i=0;i<4;++i)echoPages[i].setBounds(480+i*170,777,165,32);
+ for(int i=0;i<6;++i)loopButtons[i].setBounds(310+i*142,777,136,32);switches[19].button.setBounds(1000,729,165,34);switches[17].button.setComponentID("power");switches[18].button.setComponentID("power");
+ switches[25].button.setBounds(825,729,170,34);switches[25].button.setComponentID("crusher-pitch");
+ switches[23].button.setBounds(1000,729,165,34);switches[24].button.setBounds(1000,729,165,34);switches[23].button.setComponentID("interval-sync");switches[24].button.setComponentID("crusher-sync");
+ trackingPageButton.setBounds(1000,777,165,32);switches[21].button.setBounds(1000,729,165,34);switches[20].button.setComponentID("power");switches[22].button.setComponentID("power");
  switches[16].button.setComponentID("power");
- switches[14].button.setComponentID("power");switches[14].button.setBounds(1138,318,34,34);
- switches[26].button.setBounds(836,489,165,34);
+ switches[14].button.setComponentID("power");switches[14].button.setBounds(1138,558,34,34);
+ switches[26].button.setBounds(836,729,165,34);
  switches[26].button.setComponentID("reverb-tail-detail");
  switches[26].button.setTooltip("Use cubic interpolation on the audible reverb tail. The feedback and early reflections keep their existing settings.");
- switches[15].button.setBounds(650,489,165,34);switches[15].button.setComponentID("reverb-pre-glide");switches[15].button.setTooltip("Off: clean 20 ms pre-delay crossfade. On: pitch-changing glide. Size and modulation retain their moving reads.");
- switches[8].button.setBounds(309,489,150,34);removeButton.setBounds(302,318+offset,35,35);
- for(auto* b:{&loadIRButton,&loadGridIRButton,&loadNeuralButton})b->setBounds(838,492,245,32);
- for(auto* l:{&irName,&gridIRName,&neuralName})l->setBounds(838,530,245,25);clearNeuralButton.setBounds(838,530,245,25);neuralName.setBounds(838,558,290,25);
- presetMenuButton.setBounds(302,635,172,52);rowSelector.setBounds(302,688,172,52);stompModeButton.setBounds(302,741,172,52);
- for(int c=0;c<8;++c)stomps[(size_t)c].setBounds(474+(c%4)*175,598+(c/4)*116,175,116);
+ switches[15].button.setBounds(650,729,165,34);switches[15].button.setComponentID("reverb-pre-glide");switches[15].button.setTooltip("Off: clean 20 ms pre-delay crossfade. On: pitch-changing glide. Size and modulation retain their moving reads.");
+ switches[8].button.setBounds(309,729,150,34);removeButton.setBounds(302,558+offset,35,35);
+ for(auto* b:{&loadIRButton,&loadGridIRButton,&loadNeuralButton})b->setBounds(838,732,245,32);
+ for(auto* l:{&irName,&gridIRName,&neuralName})l->setBounds(838,770,245,25);clearNeuralButton.setBounds(838,770,245,25);neuralName.setBounds(838,798,290,25);
  statusLabel.setBounds(482,836,500,24);
  if(!editorsVisible){
   for(auto& k:knobs){k.slider.setVisible(false);k.value.setVisible(false);}for(auto& s:slotSliders)s.setVisible(false);for(auto& v:slotValues)v.setVisible(false);
@@ -630,7 +614,6 @@ void VirtualCortexEditor::resized(){
   repeatFxButton.setVisible(false);slotEnabled.setVisible(false);removeButton.setVisible(false);loadIRButton.setVisible(false);loadGridIRButton.setVisible(false);loadNeuralButton.setVisible(false);clearNeuralButton.setVisible(false);irName.setVisible(false);gridIRName.setVisible(false);neuralName.setVisible(false);
  }
  else removeButton.setVisible(true);
- for(auto& b:stomps)b.setVisible(editorsVisible);presetMenuButton.setVisible(editorsVisible);rowSelector.setVisible(editorsVisible);stompModeButton.setVisible(editorsVisible);
  // Reflow horizontal space before applying a uniform DPI/size scale. Icons and knobs stay round.
  for(int i=0;i<getNumChildComponents();++i){auto* child=getChildComponent(i);
   if(dynamic_cast<juce::ResizableCornerComponent*>(child)||dynamic_cast<juce::TooltipWindow*>(child))continue;
@@ -639,7 +622,7 @@ void VirtualCortexEditor::resized(){
    bounds=original.withCentre(bounds.getCentre());
   child->setBounds(bounds);
  }
- gridArea=layoutRect(gridArea);parameterArea=layoutRect(parameterArea);stompArea=layoutRect(stompArea);
+ gridArea=layoutRect(gridArea);parameterArea=layoutRect(parameterArea);
  const auto transform=juce::AffineTransform::scale(designScale).translated(designOffsetX,designOffsetY);
  for(int i=0;i<getNumChildComponents();++i){auto* child=getChildComponent(i);if(dynamic_cast<juce::ResizableCornerComponent*>(child)==nullptr&&dynamic_cast<juce::TooltipWindow*>(child)==nullptr)child->setTransform(transform);}
 }
@@ -687,9 +670,9 @@ void VirtualCortexEditor::paint(juce::Graphics& g){
  if(!editorsVisible&&processor.getRoutingMode()!=3)drawCaption(g,processor.getRoutingMode()==0?"PARALLEL: same input / averaged rows":processor.getRoutingMode()==1?"SERIES: row 1 > 2 > 3 > 4":processor.getRoutingMode()==3?"CUSTOM: select OUT / BUS to edit connections and row levels":"DUAL MONO: L rows 1 > 2 / R rows 3 > 4 / grid effects only",{363,768,760,35},14.f,muted);
  if(editorsVisible){
  const int offset=gridLayout.parameterOffset;
- g.setColour(juce::Colour(0xff111111));g.fillRoundedRectangle(parameterArea.toFloat(),5);g.setColour(panel);g.fillRect(layoutRect({302,354+offset,872,236-offset}));
- for(int i=0;i<3;++i){g.setColour(muted);g.fillEllipse(layoutX(318.f),325.f+offset+i*7.f,2.f,2.f);g.fillEllipse(layoutX(318.f),605.f+i*7.f,2.f,2.f);}
- drawCaption(g,CortexBlockButton::nameFor(currentType()),{347,319+offset,vc::isAdvanced(currentType())?350:currentType()==26?195:135,33},18.f,muted);drawCaption(g,currentType()==2?(gridMode()&&processor.isGridNAM(selectedRow,selectedColumn)?processor.getGridNeuralModelName(selectedRow,selectedColumn):juce::String("Original amplifier")):currentType()==3?"Cabinet IR":currentType()>=30?"GRID DEVICE":currentType()>=28?"INPUT PROCESSOR":currentType()>=23?"POST CHAIN":currentType()==8?"Original peak compressor":currentType()==9?"Original soft clipping":currentType()==10?"Original hard clipping":"Original",{vc::isAdvanced(currentType())?710:currentType()==26?545:485,319+offset,vc::isAdvanced(currentType())?410:currentType()==26?540:600,33},18.f,CortexBlockButton::colourFor(currentType()));
+ g.setColour(juce::Colour(0xff111111));g.fillRoundedRectangle(parameterArea.toFloat(),5);g.setColour(panel);g.fillRect(layoutRect({302,594+offset,872,236-offset}));
+ for(int i=0;i<3;++i){g.setColour(muted);g.fillEllipse(layoutX(318.f),565.f+offset+i*7.f,2.f,2.f);}
+ drawCaption(g,CortexBlockButton::nameFor(currentType()),{347,559+offset,vc::isAdvanced(currentType())?350:currentType()==26?195:135,33},18.f,muted);drawCaption(g,currentType()==2?(gridMode()&&processor.isGridNAM(selectedRow,selectedColumn)?processor.getGridNeuralModelName(selectedRow,selectedColumn):juce::String("Original amplifier")):currentType()==3?"Cabinet IR":currentType()>=30?"GRID DEVICE":currentType()>=28?"INPUT PROCESSOR":currentType()>=23?"POST CHAIN":currentType()==8?"Original peak compressor":currentType()==9?"Original soft clipping":currentType()==10?"Original hard clipping":"Original",{vc::isAdvanced(currentType())?710:currentType()==26?545:485,559+offset,vc::isAdvanced(currentType())?410:currentType()==26?540:600,33},18.f,CortexBlockButton::colourFor(currentType()));
  const bool editingGridSlot=gridMode()&&!masterPage;
  const auto indices=editingGridSlot?visibleSlotControls():visibleKnobs();
  const int cells=gridLayout.hasSingleParameterRow()?4:10;
@@ -705,9 +688,8 @@ void VirtualCortexEditor::paint(juce::Graphics& g){
    drawCaption(g,editingGridSlot?slotLabels[i]:knobs[i].label,{cell.getX()+9,cell.getY()+6,156,23},15.f);
   }
  }
- if(indices.empty())drawCaption(g,currentType()==0?"Select a slot, then choose a device from the directory.":currentType()==3?"Load a cabinet impulse response.":"Fixed settings in the current grid engine.",{320,381,730,44},14.f,muted);
+ if(indices.empty())drawCaption(g,currentType()==0?"Select a slot, then choose a device from the directory.":currentType()==3?"Load a cabinet impulse response.":"Fixed settings in the current grid engine.",{320,621,730,44},14.f,muted);
 
- g.setColour(panel);g.fillRect(layoutRect({302,598,172,232}));g.setColour(juce::Colour(0xff070707));g.drawRect(layoutRect({302,598,172,36}),1);drawCaption(g,"Gig view",{343,599,125,33},20.f,juce::Colours::white,juce::Justification::centredLeft,true);drawCaption(g,"Parameter Editor",{310,796,156,32},14.f,muted);
  }
  drawCaption(g,gridMode()?"GRID":"SERIAL",{20,836,65,24},11.f,muted);drawCaption(g,processor.getSampleRate()>0?juce::String(processor.getSampleRate()/1000.,1)+" kHz":"AUDIO",{103,836,100,24},11.f,muted);drawCaption(g,"Virtual Cortex v6.56.0",{1006,837,170,22},11.f,juce::Colour(0xff676767));
 }

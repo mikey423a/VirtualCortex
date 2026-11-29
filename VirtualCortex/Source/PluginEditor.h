@@ -30,7 +30,8 @@ public:
  int type=0;
  bool routingSkipped=false, gridEngineOff=false;
  juce::String inactiveCaption() const { return gridEngineOff ? "GRID OFF" : routingSkipped ? "SKIPPED" : "BYPASSED"; }
- bool selected=false, blockEnabled=true, stomp=false, rail=false;
+ float iconCentre=47.f, iconSize=76.f;
+ bool selected=false, blockEnabled=true, rail=false;
  juce::String caption;
  static juce::Colour colourFor(int);
  static juce::String nameFor(int);
@@ -78,12 +79,11 @@ private:
  std::array<Switch,27> switches;
  std::array<std::array<CortexBlockButton,8>,4> gridCells;
  std::array<juce::TextButton,4> laneButtons;
- std::array<CortexBlockButton,8> stomps;
  std::array<CortexBlockButton,16> browserButtons;
  std::array<juce::TextButton,8> deviceEntries,quickSelectors;
  std::array<juce::TextButton,2> bankButtons;
  std::array<juce::Label,6> slotValues;
- juce::TextButton headerStompButton{""},previousPreset{"<"},nextPreset{">"},directoryButton{"DIRECTORY"},ioButton{"I/O"},stompModeButton{"STOMP"},presetMenuButton{"PRESET"};
+ juce::TextButton headerStompButton{""},previousPreset{"<"},nextPreset{">"},directoryButton{"DIRECTORY"},ioButton{"I/O"};
  juce::Rectangle<int> windowedBounds;
  juce::TextButton fullScreenButton{"FULL SCREEN"};
  RoutingEditor routingPanel{processor};
@@ -91,7 +91,7 @@ private:
  DeviceCatalogPanel catalogPanel;
  juce::TextButton catalogButton{"CATALOG"};
  juce::TextButton editorsButton{"SHOW EDITORS"};
- juce::ComboBox rowSelector,categoryBox,routingSelector;
+ juce::ComboBox categoryBox,routingSelector;
  std::array<juce::TextButton,3> stereoPages,reverbPages;
  std::array<juce::TextButton,4> echoPages;int echoPage=0;
  std::array<juce::TextButton,6> loopButtons;
@@ -118,18 +118,18 @@ private:
  void applyDeviceVariant(int);
  bool lastGridMode=false,masterPage=false,editorsVisible=false,lastStereoSync=false,lastStereoPing=false,lastRepeatFx=false;
  struct GridLayout {
-  int top=132, step=46, cellHeight=44, endpointHeight=39;
-  float centre=22.f;
+  int top=132, step=106, cellHeight=102, endpointHeight=50;
+  float centre=30.f;
   int parameterOffset=0;
   bool hasSingleParameterRow() const {return parameterOffset!=0;}
   juce::Rectangle<int> parameterCell(int index) const {
    const int columns=hasSingleParameterRow()?4:5;
    const int width=hasSingleParameterRow()?218:174;
-   return {302+(index%columns)*width,354+parameterOffset+(index/columns)*118,width,118};
+   return {302+(index%columns)*width,594+parameterOffset+(index/columns)*118,width,118};
   }
  };
  GridLayout gridLayout;
- juce::Rectangle<int> browserArea,gridArea,parameterArea,stompArea;
+ juce::Rectangle<int> browserArea,gridArea,parameterArea;
  bool gridMode() const;
  int currentType() const;
  std::vector<int> visibleKnobs() const;

@@ -23,6 +23,19 @@ int main(int argc,char** argv){
     require(route->getBoundsInParent().getRight()>w-w/40,"Wide layout leaves a right margin");
     auto* category=editor->findChildWithID("device-category");require(category&&category->getBoundsInParent().getX()<w/10,"Wide layout leaves a left margin");
    }
+   // Render the populated cell alone so routing wires cannot satisfy the label check.
+   for(auto* child:editor->getChildren()){
+    auto* cell=dynamic_cast<CortexBlockButton*>(child);
+    if(!cell||cell->rail||!cell->type||!cell->isVisible())continue;
+    const auto tile=cell->tileBounds();
+    const auto nameArea=juce::Rectangle<int>(3,static_cast<int>(std::ceil(tile.getBottom()))+3,cell->getWidth()-6,30);
+    require(cell->getLocalBounds().contains(nameArea),"Device name clipped by grid cell");
+    const auto nameImage=cell->createComponentSnapshot(nameArea);
+    int ink=0;
+    for(int y=0;y<nameImage.getHeight();++y)for(int x=0;x<nameImage.getWidth();++x)
+     if(nameImage.getPixelAt(x,y).getAlpha()>64)++ink;
+    require(ink>10,"Populated grid cell has no visible name beneath its icon");
+   }
    const auto image=editor->createComponentSnapshot(editor->getLocalBounds());
    require(image.isValid(),"Editor snapshot failed");
    auto out=dir.getChildFile(name).createOutputStream();require(out!=nullptr,"PNG output failed");
@@ -138,7 +151,8 @@ int main(int argc,char** argv){
   capture("large-1600x900.png",1600,900);
   capture("editors-2560x1440.png",2560,1440);
   capture("editors-1707x960.png",1707,960);
-  {
+  // The default Windows verification includes the native window manager checks.
+  if(!(argc>2&&juce::String(argv[2])=="--headless-layout")){
    juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
    auto standaloneProcessor=std::make_unique<VirtualCortexProcessor>();
    juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Undefined);
@@ -217,7 +231,8 @@ int main(int argc,char** argv){
   capture("chorus-detail-read-2560x1440.png",2560,1440);
   capture("chorus-detail-read-822x600.png",822,600);
   capture("chorus-browser-preset.png",1184,864);
-  auto* category=dynamic_cast<juce::ComboBox*>(editor->findChildWithID("device-category"));require(category&&category->getNumItems()==36,"Expanded category selector missing");
+  auto* category=dynamic_cast<juce::ComboBox*>(editor->findChildWithID("device-category"));require(category&&category->getNumItems()==vc::lastAdvanced,"Expanded category selector missing");
+  for(int i=0;i<category->getNumItems();++i)require(category->getItemId(i)==i+1,"Missing device category");
   for(int type:{16,17,18,19,20,21}){
    editor->selectSlot(1,type-16);category->setSelectedId(type,juce::sendNotificationSync);
    auto* entry=dynamic_cast<juce::Button*>(editor->findChildWithID("device-0"));require(entry&&entry->isVisible(),"New category has no selectable device");entry->onClick();
