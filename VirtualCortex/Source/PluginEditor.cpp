@@ -26,6 +26,14 @@ CortexLookAndFeel::CortexLookAndFeel(){
 void CortexLookAndFeel::drawButtonBackground(juce::Graphics& g,juce::Button& b,const juce::Colour&,bool over,bool){
  const auto id=b.getComponentID();auto r=b.getLocalBounds().toFloat();
  if(id=="directory"||id=="edit-menu"){return;}
+ if(id=="add-parallel-effect"){
+  const auto shape=r.reduced(.75f);
+  g.setColour(juce::Colour(over?0xff254840:0xff172a27));
+  g.fillRoundedRectangle(shape,5.f);
+  g.setColour(mint.withAlpha(over?.85f:.45f));
+  g.drawRoundedRectangle(shape,5.f,1.f);
+  return;
+ }
  if(id.startsWith("stereo-page-")){g.setColour(panel);g.fillRoundedRectangle(r,4.f);if(b.getToggleState()){g.setColour(mint);g.fillRect(r.withHeight(2.f));}return;}
  if(id.startsWith("device-")){if(b.getToggleState()||over){g.setColour(juce::Colour(0xff111212));g.fillRoundedRectangle(r,6.f);}return;}
  g.setColour(juce::Colour(b.getToggleState()&&id.startsWith("quick-")?0xffffd545:(over?0xff292929:0xff1d1d1d)));g.fillRoundedRectangle(r.reduced(.5f),id.startsWith("lane-")?16.f:5.f);
@@ -302,6 +310,10 @@ VirtualCortexEditor::VirtualCortexEditor(VirtualCortexProcessor& p):AudioProcess
  for(auto* b:{&savePresetButton,&loadPresetButton,&addButton,&removeButton,&loadIRButton,&loadGridIRButton,&loadNeuralButton,&clearNeuralButton})addAndMakeVisible(*b);
  for(auto* l:{&irName,&gridIRName,&neuralName,&statusLabel}){l->setColour(juce::Label::textColourId,muted);l->setFont(juce::Font(juce::FontOptions(11.f)));addAndMakeVisible(*l);}
  for(int i=0;i<16;++i){auto& b=browserButtons[(size_t)i];b.rail=true;b.type=i==15?22:i+1;b.setTooltip(CortexBlockButton::nameFor(b.type));b.onClick=[this,i]{browserType=browserButtons[(size_t)i].type;variant=0;masterPage=(i==15);lastView=-1;updateView();};addAndMakeVisible(b);}
+ parallelButton.setComponentID("add-parallel-effect");
+ parallelButton.setTooltip("Choose a grid device above. In Custom row mixer, select a source block to split after.");
+ parallelButton.onClick=[this]{showParallelEffectsMenu();};
+ addAndMakeVisible(parallelButton);
  addButton.onClick=[this]{insertBlock(browserType);};removeButton.setButtonText("");removeButton.setComponentID("edit-menu");removeButton.setTooltip("Selected block options");
  removeButton.onClick=[this]{juce::PopupMenu menu;menu.addItem(1,"Remove selected block");menu.addItem(2,"Toggle selected block bypass");auto safe=juce::Component::SafePointer<VirtualCortexEditor>(this);menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&removeButton),[safe](int item){if(!safe)return;if(item==1)safe->insertBlock(0);if(item==2)safe->toggleSelectedSlot();});};
  slotEnabled.onClick=[this]{toggleSelectedSlot();};addAndMakeVisible(slotEnabled);
@@ -466,6 +478,49 @@ std::vector<int> VirtualCortexEditor::visibleSlotControls() const{
 }
 void VirtualCortexEditor::selectSlot(int row,int col){if(!vc::SignalGrid::valid((size_t)row,(size_t)col))return;selectedWireSource=selectedWireDestination=-1;selectedRow=row;selectedColumn=col;rowBank=row/2;masterPage=false;repaint();const auto grid=processor.getEditableGrid();const int type=(int)grid.get((size_t)row,(size_t)col)->type;if(type)browserType=type;lastView=-1;refreshSlotControls();updateView();}
 bool VirtualCortexEditor::insertBlock(int type){if(type<0||(type>21&&!vc::isAdvanced(type)))return false;bool ok=processor.setGridBlock((size_t)selectedRow,(size_t)selectedColumn,{(vc::BlockType)type,true});masterPage=false;if(type)browserType=type;lastView=-1;updateView();statusLabel.setText(gridMode()?"Block updated":"Block updated. Enable GRID ENGINE to hear the grid.",juce::dontSendNotification);return ok;}
+void VirtualCortexEditor::showParallelEffectsMenu(){
+ const int type=browserType,mode=processor.getRoutingMode();
+ const int source=selectedRow,column=selectedColumn;
+ const auto revision=processor.routingRevision();
+ const auto recall=processor.stateRecallRevision();
+ juce::String message;
+ if(mode!=0&&mode!=3)message="Use Parallel rows or Custom row mixer to add a branch.";
+ else if(type<=0||type>vc::lastAdvanced||!vc::SignalGrid::validType(static_cast<vc::BlockType>(type)))
+  message="Choose a grid device in the directory first.";
+ const auto rows=message.isEmpty()?processor.availableParallelRows(source,column,mode):0u;
+ if(rows==0){
+  if(message.isEmpty())message=mode==0?"No unused, disabled row.":"Select a source block with an unused row below it.";
+  statusLabel.setText(message,juce::dontSendNotification);
+  return;
+ }
+ juce::PopupMenu menu;
+ menu.addSectionHeader(CortexBlockButton::nameFor(type));
+ const auto feed=mode==0?juce::String("Grid input")
+     :"After row "+juce::String(source+1)+" "+juce::String::charToString('A'+column);
+ for(int row=0;row<4;++row)
+  if(rows&(1u<<row))menu.addItem(row+1,feed+"  >  Row "+juce::String(row+1)+" A");
+ auto safe=juce::Component::SafePointer<VirtualCortexEditor>(this);
+ menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&parallelButton),
+                    [safe,source,column,type,mode,revision,recall](int result){
+  if(safe&&result>0)safe->insertParallelEffect(source,column,result-1,type,mode,revision,recall);
+ });
+}
+
+bool VirtualCortexEditor::insertParallelEffect(int source,int column,int destination,int type,int mode,
+                                               unsigned routingRevision,std::uint64_t recallRevision){
+ if(type<=0||type>vc::lastAdvanced||
+    !processor.addParallelEffect(source,column,destination,static_cast<vc::BlockType>(type),
+                                 mode,routingRevision,recallRevision)){
+  statusLabel.setText("Could not add the branch. Check the selected device and available rows.",juce::dontSendNotification);
+  return false;
+ }
+ processor.parameters.getParameter("gridMode")->setValueNotifyingHost(1.f);
+ selectSlot(destination,0);
+ setEditorsVisible(true);
+ statusLabel.setText("Parallel effect added to row "+juce::String(destination+1)+".",juce::dontSendNotification);
+ return true;
+}
+
 bool VirtualCortexEditor::toggleSelectedSlot(){const auto grid=processor.getEditableGrid();const auto slot=*grid.get((size_t)selectedRow,(size_t)selectedColumn);if(slot.type==vc::BlockType::Empty)return false;bool ok=processor.setGridBlock((size_t)selectedRow,(size_t)selectedColumn,{slot.type,!slot.enabled});refreshGridControls();return ok;}
 void VirtualCortexEditor::refreshGridControls(){
  const auto recall=processor.stateRecallRevision();
@@ -558,7 +613,8 @@ void VirtualCortexEditor::resized(){
  for(int i=0;i<16;++i)browserButtons[(size_t)i].setBounds(9,78+i*47,43,47);
  categoryBox.setBounds(62,84,224,29);
  for(int i=0;i<8;++i)deviceEntries[(size_t)i].setBounds(62,119+i*38,224,36);
- addButton.setBounds(62,789,224,31);
+ addButton.setBounds(62,751,224,31);
+ parallelButton.setBounds(62,789,224,31);
  bankButtons[0].setVisible(false);bankButtons[1].setVisible(false);
  const int rowStep=gridLayout.step,rowTop=gridLayout.top;
  for(int r=0;r<4;++r){laneButtons[(size_t)r].setVisible(true);laneButtons[(size_t)r].setBounds(302,rowTop+r*rowStep+5,49,gridLayout.endpointHeight);for(int c=0;c<8;++c){auto& cell=gridCells[(size_t)r][(size_t)c];cell.iconCentre=gridLayout.centre;cell.iconSize=editorsVisible?(fitsOneRow?64.f:52.f):76.f;cell.setVisible(true);cell.setBounds(363+c*93,rowTop+r*rowStep,94,gridLayout.cellHeight);}}

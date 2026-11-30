@@ -116,6 +116,61 @@ int runProcessorAudioTests(){
    restore(*p,saved);
    check(p->getAdvancedValues(0,0)==expected,"Resonator voicing recall lost settings");
   }
+  // A new branch uses spare rows and round-trips through normal preset state.
+  {
+   auto p=std::make_unique<VirtualCortexProcessor>();
+   layout(*p,1,2);grid(*p,vc::BlockType::Gain);
+   auto gain=vc::SlotParameters{};gain.drive=1.f;
+   p->setGridSlotParameters(0,0,gain);
+   const auto revision=p->routingRevision();
+   const auto recall=p->stateRecallRevision();
+   p->setRoutingMode(1);
+   check(!p->addParallelEffect(0,0,1,vc::BlockType::Delay,0,revision,recall)
+         &&p->availableParallelRows(0,0,1)==0,"Series routing allowed parallel insertion");
+   p->setRoutingMode(0);
+   check(p->availableParallelRows(0,0,0)==14u,"Parallel rows did not expose spare destinations");
+   check(!p->addParallelEffect(0,0,0,vc::BlockType::Delay,0,revision,recall),"Parallel insert replaced an enabled row");
+   check(p->addParallelEffect(0,0,1,vc::BlockType::Delay,0,revision,recall),"Direct-input parallel insert failed");
+   check(p->getRowRouting().rows[1].sources==1&&p->isGridLaneEnabled(1),"Parallel insert changed hidden custom sources or left the row muted");
+   p->setRoutingMode(3);
+   auto routes=p->getRowRouting();
+   routes.rows[2].gainDb=-6.f;
+   check(p->setRowRouting(routes),"Custom spare row fixture failed");
+   check(p->availableParallelRows(0,0,3)==8u,"Custom branch offered an existing or configured row");
+   check(!p->addParallelEffect(0,0,3,vc::BlockType::Delay,3,revision,recall),"Stale branch menu changed routing");
+   check(p->addParallelEffect(0,0,3,vc::BlockType::Reverb,3,p->routingRevision(),recall),"Tapped parallel insert failed");
+   const auto saved=state(*p);
+   auto q=std::make_unique<VirtualCortexProcessor>();layout(*q,1,2);restore(*q,saved);
+   check(q->getRoutingMode()==3&&q->isGridLaneEnabled(3)&&q->getEditableGrid().get(3,0)->type==vc::BlockType::Reverb,
+         "Parallel device or lane flag failed to recall");
+   const auto restored=q->getRowRouting();
+   check(restored.rows[3].sources==2&&restored.rows[3].sourceTaps[0]==1&&restored.rows[3].entryColumn==0&&
+         restored.rows[3].output&&restored.rows[0].output&&restored.rows[2].gainDb==-6.f,
+         "Branch changed unrelated routing or failed to recall its tap");
+   auto spare=q->getRowRouting();
+   spare.rows[2]=vc::RowRoute{};
+   check(q->setRowRouting(spare)&&q->availableParallelRows(0,0,3)==4u,"Recall guard fixture row unavailable");
+   check(!q->addParallelEffect(0,0,2,vc::BlockType::Delay,3,q->routingRevision(),recall),"Stale menu survived preset recall");
+   check(q->setRowRouting(restored),"Could not restore the reference routing");
+   auto render=[](VirtualCortexProcessor& processor){
+    prepare(processor);
+    juce::AudioBuffer<float> block(2,128);
+    juce::MidiBuffer midi;
+    std::vector<float> output;
+    for(int i=0;i<160;++i){
+     block.clear();
+     if(i<12)for(int j=0;j<128;++j)block.setSample(0,j,.06f*std::sin(.03f*(128*i+j)));
+     processor.processBlock(block,midi);
+     output.insert(output.end(),block.getReadPointer(0),block.getReadPointer(0)+128);
+    }
+    return output;
+   };
+   const auto direct=render(*p),recalled=render(*q);
+   check(direct==recalled,"Recalled parallel branch changed audio");
+   p->setGridLaneEnabled(3,false);
+   const auto muted=render(*p);
+   check(direct!=muted,"Added reverb branch did not contribute output");
+  }
   // Host BPM wins over manual fallback; synchronized output matches equal manual ms.
   {
    struct TempoHead:juce::AudioPlayHead {juce::Optional<PositionInfo> getPosition() const override {PositionInfo p;p.setBpm(120.);return p;}} host;

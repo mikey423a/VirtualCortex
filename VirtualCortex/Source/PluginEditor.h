@@ -59,6 +59,8 @@ public:
  bool moveGridSlotToPosition(int row,int col,juce::Point<float> position);
  void setEditorsVisible(bool visible);
  bool insertBlock(int type);
+ bool insertParallelEffect(int source,int column,int destination,int type,int mode,
+                           unsigned routingRevision,std::uint64_t recallRevision);
  // File chooser and native regression share the bounded preset-loading path.
  bool loadPresetFile(const juce::File&);
  bool toggleSelectedSlot();
@@ -99,7 +101,7 @@ private:
  int stereoPage=0;
  std::array<juce::Slider,6> slotSliders;
  std::array<juce::String,6> slotLabels{{"DRIVE","MIX","TIME","FEEDBACK","RATE","DEPTH"}};
- juce::TextButton addButton{"ADD TO SLOT"},removeButton{"REMOVE"};
+ juce::TextButton addButton{"ADD TO SLOT"},parallelButton{"ADD IN PARALLEL"},removeButton{"REMOVE"};
  juce::ToggleButton adjustableGateButton{"ADJUSTABLE GATE"};
  juce::ToggleButton slotEnabled{"ENABLED"},repeatFxButton{"REPEAT FX"},detailedModulationButton{"DETAIL READ"};
  juce::TextButton clearNeuralButton{"REMOVE AMP MODEL"};
@@ -114,6 +116,7 @@ private:
  float layoutX(float x)const {return x<=302.f?x:302.f+(x-302.f)*(designWidth-312.f)/872.f;}
  juce::Rectangle<int> layoutRect(juce::Rectangle<int> r)const {const auto left=juce::roundToInt(layoutX((float)r.getX()));return {left,r.getY(),juce::roundToInt(layoutX((float)r.getRight()))-left,r.getHeight()};}
  juce::StringArray deviceNames() const;
+ void showParallelEffectsMenu();
  void refreshDeviceList();
  void applyDeviceVariant(int);
  bool lastGridMode=false,masterPage=false,editorsVisible=false,lastStereoSync=false,lastStereoPing=false,lastRepeatFx=false;

@@ -55,6 +55,10 @@ public:
  bool swapGridSlots(int ar,int ac,int br,int bc);
  vc::SignalGrid getEditableGrid() const noexcept;
  bool setGridBlock(std::size_t row,std::size_t col,vc::BlockSlot slot) noexcept;
+ // A new parallel path uses an empty, disabled row and puts the device in slot A.
+ unsigned availableParallelRows(int source,int column,int mode) const;
+ bool addParallelEffect(int source,int column,int destination,vc::BlockType type,
+                        int expectedMode,unsigned expectedRouting,std::uint64_t expectedRecall);
  bool setGridLaneEnabled(std::size_t row,bool enabled) noexcept;
  bool isGridLaneEnabled(std::size_t row) const noexcept;
  bool setGridSlotParameters(std::size_t row,std::size_t col,const vc::SlotParameters& params) noexcept;
@@ -121,6 +125,7 @@ public:
  bool hasScene(int index) const;
  int selectedScene() const noexcept {return activeScene.load();}
 private:
+ unsigned availableParallelRowsLocked(int source,int column,int mode) const;
  std::atomic<std::uint64_t> stateRecallCounter{0};
  struct AdvancedControls {
   std::atomic<int> type{0};std::array<std::atomic<float>,vc::advancedCapacity> values{};

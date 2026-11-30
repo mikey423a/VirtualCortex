@@ -11,6 +11,8 @@ int main(int argc,char** argv){
   if(argc>1&&juce::String(argv[1])=="--audio-tests")return runProcessorAudioTests();
   auto processor=std::make_unique<VirtualCortexProcessor>();
   processor->prepareToPlay(48000.,128);
+  const bool parallelOnly=argc>2&&juce::String(argv[2])=="--parallel-only";
+  if(parallelOnly)processor->setRoutingMode(3);
   auto editor=std::make_unique<VirtualCortexEditor>(*processor);
   juce::File dir(argc>1?juce::String(argv[1]):juce::File::getCurrentWorkingDirectory().getFullPathName());
   require(dir.createDirectory().wasOk(),"Cannot create screenshot directory");
@@ -41,6 +43,22 @@ int main(int argc,char** argv){
    auto out=dir.getChildFile(name).createOutputStream();require(out!=nullptr,"PNG output failed");
    juce::PNGImageFormat png;require(png.writeImageToStream(image,*out),"PNG encoder failed");
   };
+  if(parallelOnly){
+   auto* add=editor->findChildWithID("add-parallel-effect");
+   require(add&&add->isVisible(),"Parallel insertion button missing");
+   auto* routing=dynamic_cast<juce::ComboBox*>(editor->findChildWithID("grid-routing"));
+   require(routing&&routing->getSelectedId()==4,"Custom row mixer selection missing");
+   editor->selectSlot(0,2);
+   require(editor->insertParallelEffect(0,2,2,int(vc::BlockType::StereoPlateReverb),3,
+                                       processor->routingRevision(),processor->stateRecallRevision()),
+           "Parallel insertion menu action failed");
+   require(processor->getRowRouting().rows[2].sourceTaps[0]==3,"Wrong grid branch tap");
+   auto* cell=dynamic_cast<CortexBlockButton*>(editor->findChildWithID("grid-2-0"));
+   require(cell&&cell->selected&&cell->blockEnabled,"Inserted device was not selected and enabled");
+   capture("parallel-branch-2560.png",2560,1440);
+   capture("parallel-branch-822.png",822,600);
+   return 0;
+  }
   if(argc>2&&juce::String(argv[2])=="--voicing-only"){
    processor->parameters.getParameter("gridMode")->setValueNotifyingHost(1.f);
    editor->selectSlot(2,7);

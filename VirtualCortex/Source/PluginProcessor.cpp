@@ -114,6 +114,57 @@ bool VirtualCortexProcessor::setGridBlock(std::size_t row,std::size_t col,vc::Bl
  while(!gridRows[row].compare_exchange_weak(previous,(previous&~mask)|value,std::memory_order_release,std::memory_order_relaxed)){}
  return true;
 }
+unsigned VirtualCortexProcessor::availableParallelRows(int source,int column,int mode) const {
+ std::lock_guard<std::recursive_mutex> move(gridMoveMutex);
+ std::lock_guard<std::mutex> routes(rowRoutingMutex);
+ return availableParallelRowsLocked(source,column,mode);
+}
+
+unsigned VirtualCortexProcessor::availableParallelRowsLocked(int source,int column,int mode) const {
+ if((mode!=0&&mode!=3)||getRoutingMode()!=mode)return 0;
+ const auto grid=getEditableGrid();
+ if(mode==3){
+  const auto* slot=grid.get(source,column);
+  if(!slot||slot->type==vc::BlockType::Empty||!isGridLaneEnabled(source)
+     ||column<rowRouting.rows[source].entryColumn)return 0;
+ }
+ unsigned available=0;
+ for(int row=mode==3?source+1:0;row<4;++row){
+  if(isGridLaneEnabled(row))continue;
+  const auto& slots=grid.snapshot()[row];
+  if(std::any_of(slots.begin(),slots.end(),[](const auto& slot){return slot.type!=vc::BlockType::Empty;}))continue;
+  if(mode==3){
+   const auto& route=rowRouting.rows[row];
+   // Leave dormant custom routes available for manual editing.
+   if(route.sources!=1||route.entryColumn!=0||route.channel!=0||route.gainDb!=0.f
+      ||route.balance!=0.f||route.invert||!route.output)continue;
+   if(std::any_of(rowRouting.rows.begin()+row+1,rowRouting.rows.end(),
+                  [row](const auto& route){return (route.sources&(2u<<row))!=0;}))continue;
+  }
+  available|=1u<<row;
+ }
+ return available;
+}
+
+bool VirtualCortexProcessor::addParallelEffect(int source,int column,int destination,vc::BlockType type,
+                                               int expectedMode,unsigned expectedRouting,std::uint64_t expectedRecall){
+ if(destination<0||destination>=4||type==vc::BlockType::Empty||!vc::SignalGrid::validType(type))return false;
+ std::lock_guard<std::recursive_mutex> move(gridMoveMutex);
+ std::lock_guard<std::mutex> routes(rowRoutingMutex);
+ if(routingRevision()!=expectedRouting||stateRecallRevision()!=expectedRecall
+    ||!(availableParallelRowsLocked(source,column,expectedMode)&(1u<<destination)))return false;
+ if(!setGridBlock(destination,0,{type,true}))return false;
+ setGridSlotParameters(destination,0,vc::SlotParameters{});
+ if(expectedMode==3){
+  auto& route=rowRouting.rows[destination];
+  route.sources=2u<<source;
+  route.sourceTaps[source]=column+1;
+  rowRoutingVersion.fetch_add(1,std::memory_order_release);
+ }
+ setGridLaneEnabled(destination,true);
+ return true;
+}
+
 bool VirtualCortexProcessor::setGridLaneEnabled(std::size_t row,bool enabled) noexcept {
  if(row>=4)return false;const auto bit=static_cast<std::uint8_t>(1u<<row);
  if(enabled)gridLanes.fetch_or(bit);else gridLanes.fetch_and(static_cast<std::uint8_t>(~bit));
