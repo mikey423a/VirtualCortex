@@ -459,6 +459,9 @@ void VirtualCortexProcessor::processBlock(juce::AudioBuffer<float>& b,juce::Midi
  commitPendingGridIR();
  commitPendingNeuralModels();
  const bool bypass=cached.bypass->load(std::memory_order_relaxed)>0.5f;
+ const auto* playhead=getPlayHead();
+ const auto position=playhead?playhead->getPosition():juce::Optional<juce::AudioPlayHead::PositionInfo>{};
+ resonatorKeys.updateTransport(position?std::optional<bool>{position->getIsPlaying()}:std::nullopt);
  incomingMidi.swapWith(midi);
  auto event=incomingMidi.begin();
  const auto endEvent=incomingMidi.end();
@@ -497,7 +500,7 @@ void VirtualCortexProcessor::processBlock(juce::AudioBuffer<float>& b,juce::Midi
  };
  if (cached.gridMode->load(std::memory_order_relaxed)>0.5f) {
   // No heap allocation: snapshot controls before processing this audio block.
-  float hostTempo=0;if(auto* playhead=getPlayHead())if(auto position=playhead->getPosition())if(auto bpm=position->getBpm())if(std::isfinite(*bpm)&&*bpm>0)hostTempo=(float)*bpm;
+  float hostTempo=0;if(position)if(auto bpm=position->getBpm())if(std::isfinite(*bpm)&&*bpm>0)hostTempo=(float)*bpm;
   for(std::size_t row=0;row<4;++row) for(std::size_t col=0;col<8;++col){
    gridAudio.setSlotParameters(row,col,slotControls[row][col].load());
    auto& controls=advancedControls[row][col];

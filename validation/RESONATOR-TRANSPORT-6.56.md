@@ -1,0 +1,5 @@
+# Resonator MIDI when a DAW stops
+
+Based on 9bac922950f230b9bae83f6b15672e5586dcc7b5. An observed playing-to-stopped transition releases pressed and sustained Chordal Resonator MIDI notes before processing the new block. MIDI messages arriving in that block still apply at their original offsets. A host that keeps reporting stopped can still send monitored notes, and starting playback preserves held monitored notes. Missing playhead data preserves the last observed state. This resets tuning input only. It does not reset the resonator or any effects.
+
+The portable C++17 test passed for pedal-held and pressed notes, absent transport data, repeated stopped blocks, monitored MIDI, restart, and a second stop. It is registered in CTest. A native JUCE test is staged to compare audio against an explicit MIDI panic, detect stale tuning and check tail energy. The pruned JUCE cache prevented running the native test locally. The Windows build allowance hold remained in force. DAW-specific behavior, physical popup, installer and VST3 verification are pending.

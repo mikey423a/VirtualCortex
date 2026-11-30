@@ -116,6 +116,48 @@ int runProcessorAudioTests(){
    restore(*p,saved);
    check(p->getAdvancedValues(0,0)==expected,"Resonator voicing recall lost settings");
   }
+  {
+   struct TransportHead:juce::AudioPlayHead {
+    bool playing=true;
+    juce::Optional<PositionInfo> getPosition() const override {
+     PositionInfo position;
+     position.setIsPlaying(playing);
+     return position;
+    }
+   };
+   auto render=[](bool hostStop,bool sendPanic){
+    TransportHead host;
+    auto p=std::make_unique<VirtualCortexProcessor>();
+    layout(*p,1,2);grid(*p,vc::BlockType::ChordalResonator);prepare(*p);
+    p->setAdvancedValue(0,0,13,1.f);
+    p->setPlayHead(&host);
+    juce::AudioBuffer<float> audio(2,128);
+    juce::MidiBuffer midi;
+    std::vector<float> output;
+    for(int block=0;block<32;++block){
+     host.playing=!hostStop||block<16||block>=24;
+     midi.clear();
+     if(block==1)midi.addEvent(juce::MidiMessage::noteOn(1,69,(juce::uint8)100),37);
+     if(block==2)midi.addEvent(juce::MidiMessage::controllerEvent(1,64,127),0);
+     if(block==3)midi.addEvent(juce::MidiMessage::noteOff(1,69),0);
+     if(block==16&&sendPanic)midi.addEvent(juce::MidiMessage::allNotesOff(1),0);
+     if(block==20)midi.addEvent(juce::MidiMessage::noteOn(1,57,(juce::uint8)100),17);
+     if(block==28)midi.addEvent(juce::MidiMessage::noteOff(1,57),0);
+     audio.clear();
+     if(block<16||block>=20)
+      for(int i=0;i<128;++i)audio.setSample(0,i,.25f*std::sin(.035f*(block*128+i)));
+     p->processBlock(audio,midi);
+     output.insert(output.end(),audio.getReadPointer(0),audio.getReadPointer(0)+128);
+    }
+    return output;
+   };
+   const auto stopped=render(true,false),reference=render(false,true);
+   check(stopped==reference,"Transport stop differed from MIDI panic or cut monitored notes");
+   check(stopped!=render(false,false),"Transport fixture did not detect a stuck pitch");
+   float tailEnergy=0.f;
+   for(int i=16*128;i<20*128;++i)tailEnergy+=stopped[i]*stopped[i];
+   check(tailEnergy>1.e-8f,"Transport stop cleared the resonator tail");
+  }
   // A new branch uses spare rows and round-trips through normal preset state.
   {
    auto p=std::make_unique<VirtualCortexProcessor>();

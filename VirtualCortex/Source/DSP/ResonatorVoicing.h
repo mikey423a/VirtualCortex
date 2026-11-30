@@ -2,6 +2,7 @@
 #include "AdvancedGridParameters.h"
 #include <limits>
 #include <bitset>
+#include <optional>
 
 namespace vc {
 inline void applyResonatorShape(AdvancedValues& values,int shape) noexcept {
@@ -15,13 +16,18 @@ inline void applyResonatorShape(AdvancedValues& values,int shape) noexcept {
 // MIDI selects pitches only; the guitar still supplies all excitation.
 class ResonatorKeys {
 public:
+ void updateTransport(std::optional<bool> playing) noexcept {
+  if(!playing.has_value())return;
+  if(wasPlaying&&!*playing)clearNotes();
+  wasPlaying=*playing;
+ }
  bool event(const unsigned char* data,int size) noexcept {
   if(size!=3)return false;
   const int status=data[0],key=data[1];
   if(status==0xb0){
    if(key==120||key==123){
     // A host panic always restores the stored tuning, even with the pedal down.
-    *this={};
+    clearNotes();
     return true;
    }
    if(key!=64&&key!=121)return false;
@@ -54,6 +60,12 @@ public:
   if(count)for(int i=0;i<6;++i)v[6+i]=float(notes[i%count]);
  }
 private:
+ void clearNotes() noexcept {
+  presses.fill(0);
+  latched.reset();
+  pedalDown=false;
+ }
+ bool wasPlaying=false;
  std::array<unsigned,128> presses{};
  std::bitset<128> latched;
  bool pedalDown=false;
