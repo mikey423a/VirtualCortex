@@ -958,6 +958,54 @@ static void checkFeedbackOvertone(double rate){
  std::cout<<rate<<" Hz overtone: 440 and 660 Hz tracked from 220 Hz, followed by bounded release\n";
 }
 
+static void checkPetalAndVowel(double rate){
+ AdvancedGridEffect cascade(int(BlockType::PetalCascade));
+ auto p=advancedDefaults(cascade.kind());
+ p[0]=100.f;p[1]=12.f;p[2]=0.f;p[3]=14000.f;p[5]=1.f;
+ cascade.prepare(rate);cascade.configure(p);
+ double fundamentalX=0.,fundamentalY=0.,octaveX=0.,octaveY=0.;
+ for(int i=0;i<int(rate);++i){
+  const double angle=2.*timefx::pi*200.*i/rate;
+  const auto frame=cascade.process(float(.15*std::sin(angle)),0.f);
+  check(frame[1]==0.f,"Petal leaked into a silent side with feedback off");
+  if(i>rate*.5){
+   fundamentalX+=frame[0]*std::cos(angle);fundamentalY+=frame[0]*std::sin(angle);
+   octaveX+=frame[0]*std::cos(2.*angle);octaveY+=frame[0]*std::sin(2.*angle);
+  }
+ }
+ check(std::hypot(octaveX,octaveY)>rate*.015 &&
+       std::hypot(octaveX,octaveY)>20.*std::hypot(fundamentalX,fundamentalY),
+       "Petal did not transpose a sustained note by an octave");
+ p[1]=0.f;p[2]=.6f;p[4]=1.f;cascade.configure(p);cascade.prepare(rate);
+ double first=0.,second=0.;
+ for(int i=0;i<int(rate*.35);++i){
+  const auto frame=cascade.process(i==0?.5f:0.f,0.f);
+  if(i<rate*.20)first+=frame[0]*frame[0];
+  if(i>rate*.24)second+=frame[1]*frame[1];
+ }
+ check(first>.01&&second>.002,"Petal cross feedback lost the second repeat");
+ AdvancedGridEffect vowel(int(BlockType::VowelCurrent));
+ auto v=advancedDefaults(vowel.kind());
+ auto energy=[&](float mouth,float touch){
+  v[0]=mouth;v[1]=touch;v[3]=10.f;v[4]=0.f;v[5]=1.f;
+  vowel.configure(v);vowel.prepare(rate);
+  double sum=0.;
+  for(int i=0;i<int(rate*.25);++i){
+   const float x=float(.32*std::sin(2.*timefx::pi*2350.*i/rate));
+   const auto frame=vowel.process(x,0.f);
+   check(frame[1]==0.f,"Vowel linked audio across channels");
+   if(i>rate*.125)sum+=frame[0]*frame[0];
+  }
+  return sum;
+ };
+ const double closed=energy(0.f,0.f),open=energy(1.f,0.f),picked=energy(0.f,4.f);
+ check(open>20.*closed&&picked>10.*closed,"Static or pick-driven vowel did not open the upper formant");
+ for(auto* effect:{&cascade,&vowel}){
+  auto dry=advancedDefaults(effect->kind());dry[5]=0.f;effect->configure(dry);
+  check(effect->process(.21f,-.17f)==std::array<float,2>{.21f,-.17f},"New device zero mix altered dry signal");
+ }
+}
+
 int main(){try{
  checkAdvancedEditorPages();
  checkTapeDriveBinding();
@@ -982,6 +1030,7 @@ int main(){try{
   GridBytes bytes=encodeGrid(g);SignalGrid decoded;check(decodeGrid(bytes,decoded)&&(int)decoded.get(0,7)->type==type,"Advanced type not serializable");
  }
  for(double rate:{44100.,48000.,96000.}){
+  checkPetalAndVowel(rate);
   checkGlitchRepeat(rate);
   checkFeedbackOvertone(rate);
   checkSympatheticStrings(rate);

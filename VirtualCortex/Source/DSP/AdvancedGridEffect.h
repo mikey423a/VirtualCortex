@@ -26,6 +26,8 @@
 #include "SympatheticStrings.h"
 #include "SpectralGlitch.h"
 #include "ChordalResonator.h"
+#include "PetalCascade.h"
+#include "VowelCurrent.h"
 #include <memory>
 namespace vc {
 // One independently owned effect per slot. Construction/prepare/destruction are
@@ -57,6 +59,8 @@ public:
    case 55:feedbackOvertone=std::make_unique<FeedbackOvertone>();break;
    case 56:sympatheticStrings=std::make_unique<SympatheticStrings>();break;
    case 57:spectralGlitch=std::make_unique<SpectralGlitch>();break;
+   case 59:petal=std::make_unique<PetalCascade>();break;
+   case 60:vowel=std::make_unique<VowelCurrent>();break;
    case 58:chordalResonator=std::make_unique<ChordalResonator>();break;
   }
  }
@@ -76,6 +80,8 @@ public:
   if(feedbackOvertone)feedbackOvertone->prepare(rate);
   if(sympatheticStrings)sympatheticStrings->prepare(rate);
   if(spectralGlitch)spectralGlitch->prepare(rate);
+  if(petal)petal->prepare(rate);
+  if(vowel)vowel->prepare(rate);
   if(chordalResonator)chordalResonator->prepare(rate);
  }
  void configure(const AdvancedValues& v,float hostTempo=0) noexcept {
@@ -126,6 +132,8 @@ public:
    case 55:feedbackOvertone->configure(v[0],v[1],v[2],v[3],v[4]);break;
    case 56:sympatheticStrings->configure(v[0],v[1],v[2],v[3],v[4]);break;
    case 57:spectralGlitch->configure(v[0],v[1],sequenceStepMilliseconds(v[2],tempo(3),v[4],v[5]>.5f),v[6],v[7],v[8]>.5f,v[9]);break;
+   case 59:petal->configure(v[0],v[1],v[2],v[3],v[4],v[5]);break;
+   case 60:vowel->configure(v[0],v[1],v[2],v[3],v[4],v[5]);break;
    case 58:chordalResonator->configure(v);break;
   }
  }
@@ -154,6 +162,8 @@ public:
   if(feedbackOvertone)return feedbackOvertone->process(l,r);
   if(sympatheticStrings)return sympatheticStrings->process(l,r);
   if(spectralGlitch)return spectralGlitch->process(l,r);
+  if(petal)return petal->process(l,r);
+  if(vowel)return vowel->process(l,r);
   if(chordalResonator)return chordalResonator->process(l,r);
   return {l,r};
  }
@@ -183,6 +193,8 @@ private:
  std::unique_ptr<FeedbackOvertone> feedbackOvertone;
  std::unique_ptr<SympatheticStrings> sympatheticStrings;
  std::unique_ptr<SpectralGlitch> spectralGlitch;
+ std::unique_ptr<PetalCascade> petal;
+ std::unique_ptr<VowelCurrent> vowel;
  std::unique_ptr<ChordalResonator> chordalResonator;
 };
 }

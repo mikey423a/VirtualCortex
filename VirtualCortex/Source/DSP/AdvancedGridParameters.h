@@ -4,7 +4,7 @@
 #include <cmath>
 #include <algorithm>
 namespace vc {
-inline constexpr int firstAdvanced=30,lastAdvanced=static_cast<int>(BlockType::ChordalResonator),advancedCapacity=24;
+inline constexpr int firstAdvanced=30,lastAdvanced=static_cast<int>(BlockType::VowelCurrent),advancedCapacity=24;
 inline constexpr bool isAdvanced(int type) noexcept {return type>=firstAdvanced&&type<=lastAdvanced;}
 struct AdvancedControl {const char* id;const char* label;float low,high,initial;bool toggle;float step=0.f;};
 struct AdvancedDefinition {const char* name;int count;std::array<AdvancedControl,advancedCapacity> controls;};
@@ -331,6 +331,22 @@ inline constexpr std::array<AdvancedDefinition,lastAdvanced-firstAdvanced+1> adv
   {"crNote6","VOICE 6 (MIDI NOTE)",24.f,96.f,64.f,false,1.f},
   {"crTranspose","TRANSPOSE (SEMITONES)",-24.f,24.f,0.f,false,1.f},
   {"crMidi","FOLLOW MIDI CH 1",0.f,1.f,0.f,true},
+ }}},
+ {"Petal Cascade",6,{{
+  {"pcTime","PRE DELAY (ms)",20.f,1450.f,280.f,false},
+  {"pcPitch","INTERVAL (st)",-12.f,12.f,7.f,false,1.f},
+  {"pcFeedback","FEEDBACK",0.f,.9f,.45f,false},
+  {"pcTone","REPEAT TONE (Hz)",350.f,16000.f,4800.f,false},
+  {"pcCross","CROSS FEEDBACK",0.f,1.f,.35f,false},
+  {"pcMix","MIX",0.f,1.f,.4f,false},
+ }}},
+ {"Vowel Current",6,{{
+  {"vcMouth","MOUTH (OO / AH / EE)",0.f,1.f,.12f,false},
+  {"vcTouch","PICK RESPONSE",-4.f,4.f,2.f,false},
+  {"vcRelease","RELEASE (ms)",20.f,1200.f,220.f,false},
+  {"vcRes","RESONANCE",1.f,12.f,5.f,false},
+  {"vcDrive","DRIVE",0.f,8.f,2.f,false},
+  {"vcMix","MIX",0.f,1.f,.8f,false},
  }}},
 }};
 using AdvancedValues=std::array<float,advancedCapacity>;
