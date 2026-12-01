@@ -2,7 +2,13 @@
 
 Windows x64 standalone guitar amplifier/effects application and VST3, built with JUCE 8.0.10 and ASIO enabled.
 
-## Current verified milestone 6.59.0
+## Current verified milestone 6.60.0
+
+[Download Windows installer and VST3](https://github.com/mikey423a/VirtualCortex/actions/runs/46630091208/artifacts/15477514430) · [Windows verification](validation/WINDOWS-6.60.md)
+
+Find **Petal Cascade** and **Vowel Current** in the playable device catalog. Petal Cascade shifts each successive echo by a chosen interval. Vowel Current moves two vocal formants with your picking dynamics.
+
+## Earlier verified milestone 6.59.0
 
 [Download Windows installer and VST3](https://github.com/mikey423a/VirtualCortex/actions/runs/46618635517/artifacts/15472476916) · [Windows verification](validation/WINDOWS-6.59.md)
 
