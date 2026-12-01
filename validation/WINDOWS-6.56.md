@@ -1,0 +1,9 @@
+# Windows verification for Virtual Cortex 6.56.0
+
+Verified November 30, 2026 Toronto time. [Windows Actions run 46545162144](https://github.com/mikey423a/VirtualCortex/actions/runs/46545162144) built commit `b1e2719cad393a2fcc905c8b82fa4669a7b384a6` on Windows Server 2022 with JUCE 8.0.10 and ASIO enabled. Build job `142293844525` compiled the x64 standalone EXE and VST3 and passed all 52 CTest checks. Pluginval strictness 5 passed. The standalone stayed open for the 10-second startup check. Inno Setup installed and removed the application and VST3, and the installed VST3 matched the compiled module.
+
+[Download the installer and VST3 ZIP](https://github.com/mikey423a/VirtualCortex/actions/runs/46545162144/artifacts/15438014533). The downloaded archive SHA-256 matched the Actions digest `009450d2a666a3a7c9f208d8278e667f54370fe5442089f295d25fd350ffbb22`. The [download verifier](WINDOWS-DOWNLOAD-VERIFY-6.56.md) matched all four package hashes from `SHA256SUMS.txt` and checked the x64 VST3 bundle path. The installer SHA-256 is `eb21cbbe291ca67605d311bc77a29889719d2b78e34908d4433571059ca693f5`. The VST3 ZIP SHA-256 is `0a7eda7a6e2444c9bf05b8e0a925358d7a83eb49e3868c3fda441b828b5c1f54`.
+
+The [downloaded build logs and native screenshots](https://github.com/mikey423a/VirtualCortex/actions/runs/46545162144/artifacts/15437723768) also matched their Actions archive digest. The reviewed 2560 × 1440 and 822 × 600 screenshots show the labeled four-row grid, a cabinet tap entering Row 3 and a selected Stereo Plate Reverb with its editor open. The focused native test exercised the insertion result. The transport regression matched MIDI panic sample for sample and measured nonzero tail energy at 44.1, 48 and 96 kHz.
+
+Next verify mouse interaction with the parallel popup, DAW-specific transport and live monitoring, and physical fullscreen on Windows 11. Anubis I/O and subjective listening remain user-side. The installer is unsigned.

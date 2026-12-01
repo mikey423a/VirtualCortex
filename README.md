@@ -2,7 +2,15 @@
 
 Windows x64 standalone guitar amplifier/effects application and VST3, built with JUCE 8.0.10 and ASIO enabled.
 
-## Current verified milestone: 6.54.0
+## Current verified milestone 6.56.0
+
+[Download Windows installer and VST3](https://github.com/mikey423a/VirtualCortex/actions/runs/46545162144/artifacts/15438014533) · [Windows verification](validation/WINDOWS-6.56.md) · [Add effects in parallel](validation/PARALLEL-INSERT-6.56.md)
+
+Choose a device and select **Add in Parallel** to insert it on an available row. Custom row mixer mode can feed the new row from the selected block. Device names appear under grid blocks. The Chordal Resonator follows overlapping notes and sustain and keeps its effect tail when a DAW stops.
+
+The Windows x64 build passed 52 CTest checks, pluginval strictness 5, standalone startup, installer installation and removal, and verification of the downloaded package hashes.
+
+## Earlier verified milestone 6.54.0
 
 [Windows build and downloads](https://github.com/mikey423a/VirtualCortex/actions/runs/44722912165) · [Gate layout](validation/GATE-LAYOUT-6.54.md) · [Adjustable grid Gate](validation/GATE-6.53.md) · [Reference grid update](validation/GRID-6.52.md) · [Source connection smoothing](validation/SOURCE-CONNECTION-6.51.md) · [Row output smoothing](validation/ROW-OUTPUT-6.50.md) · [Grid Stereo Reverb Tail Detail](validation/GRID-REVERB-DETAIL-6.49.md) · [Stereo Reverb Tail Detail](validation/REVERB-TAIL-DETAIL-6.48.md) · [Live Detail Read smoothing](validation/MODULATION-TOGGLE-6.47.md) · [Modulation detail and verification](validation/MODULATION-DETAIL-6.46.md) · [Routing-mode smoothing and verification](validation/MODE-TRANSITION-6.45.md) · [Row-entry smoothing and verification](validation/ROW-ENTRY-6.44.md) · [Grid symbols and verification](validation/GRID-SYMBOLS-6.43.md) · [Source-tap smoothing and verification](validation/source-tap-transition/6.42-release.md)
 
