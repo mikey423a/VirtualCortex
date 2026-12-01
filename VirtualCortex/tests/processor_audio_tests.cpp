@@ -125,7 +125,7 @@ int runProcessorAudioTests(){
      return position;
     }
    };
-   auto render=[](bool hostStop,bool sendPanic){
+   auto render=[](bool hostStop,bool sendPanic,bool hostBypass=false,bool sendMonitoredNote=true){
     TransportHead host;
     auto p=std::make_unique<VirtualCortexProcessor>();
     layout(*p,1,2);grid(*p,vc::BlockType::ChordalResonator);prepare(*p);
@@ -141,12 +141,20 @@ int runProcessorAudioTests(){
      if(block==2)midi.addEvent(juce::MidiMessage::controllerEvent(1,64,127),0);
      if(block==3)midi.addEvent(juce::MidiMessage::noteOff(1,69),0);
      if(block==16&&sendPanic)midi.addEvent(juce::MidiMessage::allNotesOff(1),0);
-     if(block==20)midi.addEvent(juce::MidiMessage::noteOn(1,57,(juce::uint8)100),17);
+     if(block==20&&sendMonitoredNote)midi.addEvent(juce::MidiMessage::noteOn(1,57,(juce::uint8)100),17);
      if(block==28)midi.addEvent(juce::MidiMessage::noteOff(1,57),0);
      audio.clear();
-     if(block<16||block>=20)
-      for(int i=0;i<128;++i)audio.setSample(0,i,.25f*std::sin(.035f*(block*128+i)));
-     p->processBlock(audio,midi);
+     if(hostBypass&&block>=16&&block<24){
+      audio.setSample(0,0,.125f);
+      const auto eventCount=midi.getNumEvents();
+      p->processBlockBypassed(audio,midi);
+      check(audio.getSample(0,0)==.125f&&midi.getNumEvents()==eventCount,
+            "Host bypass changed dry audio or MIDI passthrough");
+     }else{
+      if(block<16||block>=(hostBypass?28:20))
+       for(int i=0;i<128;++i)audio.setSample(0,i,.25f*std::sin(.035f*(block*128+i)));
+      p->processBlock(audio,midi);
+     }
      output.insert(output.end(),audio.getReadPointer(0),audio.getReadPointer(0)+128);
     }
     return output;
@@ -157,6 +165,14 @@ int runProcessorAudioTests(){
    float tailEnergy=0.f;
    for(int i=16*128;i<20*128;++i)tailEnergy+=stopped[i]*stopped[i];
    check(tailEnergy>1.e-8f,"Transport stop cleared the resonator tail");
+
+   const auto bypassedStop=render(true,false,true);
+   check(bypassedStop==render(false,true,true),"Host bypass missed the transport stop");
+   check(bypassedStop!=render(false,false,true),"Host bypass did not detect stale sustain");
+   check(bypassedStop!=render(true,false,true,false),"Host bypass missed live MIDI while stopped");
+   tailEnergy=0.f;
+   for(int i=24*128;i<28*128;++i)tailEnergy+=bypassedStop[i]*bypassedStop[i];
+   check(tailEnergy>1.e-8f,"Host bypass cleared the resonator tail");
   }
   // A new branch uses spare rows and round-trips through normal preset state.
   {

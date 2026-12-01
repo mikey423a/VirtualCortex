@@ -425,6 +425,17 @@ void VirtualCortexProcessor::prepareToPlay(double sampleRate,int samplesPerBlock
  }
 }
 
+void VirtualCortexProcessor::processBlockBypassed(juce::AudioBuffer<float>& b,juce::MidiBuffer& midi){
+ juce::AudioProcessor::processBlockBypassed(b,midi);
+ std::unique_lock<std::recursive_mutex> move(gridMoveMutex,std::try_to_lock);
+ if(!move.owns_lock()){resonatorKeys={};return;}
+ const auto* playhead=getPlayHead();
+ const auto position=playhead?playhead->getPosition():juce::Optional<juce::AudioPlayHead::PositionInfo>{};
+ resonatorKeys.updateTransport(position?std::optional<bool>{position->getIsPlaying()}:std::nullopt);
+ // Keep the voicing ready for the first active block while passing MIDI through.
+ for(const auto message:midi)resonatorKeys.event(message.data,message.numBytes);
+}
+
 void VirtualCortexProcessor::processBlock(juce::AudioBuffer<float>& b,juce::MidiBuffer& midi){
  std::unique_lock<std::recursive_mutex> move(gridMoveMutex,std::try_to_lock);
  if(!move.owns_lock()){b.clear();midi.clear();resonatorKeys={};return;}
