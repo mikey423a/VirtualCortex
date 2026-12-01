@@ -10,6 +10,7 @@
 #include "DSP/ResonatorVoicing.h"
 #include <vector>
 #include <mutex>
+#include <optional>
 #include "DSP/CoreDSP.h"
 #include "DSP/PortableAudioEngine.h"
 #include "DSP/StereoDelay.h"
@@ -59,7 +60,8 @@ public:
  // A new parallel path uses an empty, disabled row and puts the device in slot A.
  unsigned availableParallelRows(int source,int column,int mode) const;
  bool addParallelEffect(int source,int column,int destination,vc::BlockType type,
-                        int expectedMode,unsigned expectedRouting,std::uint64_t expectedRecall);
+                        int expectedMode,unsigned expectedRouting,std::uint64_t expectedRecall,
+                        std::optional<vc::BlockSlot> expectedSource=std::nullopt);
  bool setGridLaneEnabled(std::size_t row,bool enabled) noexcept;
  bool isGridLaneEnabled(std::size_t row) const noexcept;
  bool setGridSlotParameters(std::size_t row,std::size_t col,const vc::SlotParameters& params) noexcept;

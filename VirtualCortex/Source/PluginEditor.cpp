@@ -487,6 +487,8 @@ void VirtualCortexEditor::showParallelEffectsMenu(){
  if(mode!=0&&mode!=3)message="Use Parallel rows or Custom row mixer to add a branch.";
  else if(type<=0||type>vc::lastAdvanced||!vc::SignalGrid::validType(static_cast<vc::BlockType>(type)))
   message="Choose a grid device in the directory first.";
+ const auto grid=processor.getEditableGrid();
+ const auto sourceSlot=*grid.get(source,column);
  const auto rows=message.isEmpty()?processor.availableParallelRows(source,column,mode):0u;
  if(rows==0){
   if(message.isEmpty())message=mode==0?"No unused, disabled row.":"Select a source block with an unused row below it.";
@@ -496,21 +498,22 @@ void VirtualCortexEditor::showParallelEffectsMenu(){
  juce::PopupMenu menu;
  menu.addSectionHeader(CortexBlockButton::nameFor(type));
  const auto feed=mode==0?juce::String("Grid input")
-     :"After row "+juce::String(source+1)+" "+juce::String::charToString('A'+column);
+     :"After row "+juce::String(source+1)+" "+juce::String::charToString('A'+column)
+        +" "+CortexBlockButton::nameFor(static_cast<int>(sourceSlot.type));
  for(int row=0;row<4;++row)
   if(rows&(1u<<row))menu.addItem(row+1,feed+"  >  Row "+juce::String(row+1)+" A");
  auto safe=juce::Component::SafePointer<VirtualCortexEditor>(this);
  menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&parallelButton),
-                    [safe,source,column,type,mode,revision,recall](int result){
-  if(safe&&result>0)safe->insertParallelEffect(source,column,result-1,type,mode,revision,recall);
+                    [safe,source,column,type,mode,revision,recall,sourceSlot](int result){
+  if(safe&&result>0)safe->insertParallelEffect(source,column,result-1,type,mode,revision,recall,sourceSlot);
  });
 }
 
 bool VirtualCortexEditor::insertParallelEffect(int source,int column,int destination,int type,int mode,
-                                               unsigned routingRevision,std::uint64_t recallRevision){
+                                               unsigned routingRevision,std::uint64_t recallRevision,vc::BlockSlot sourceSlot){
  if(type<=0||type>vc::lastAdvanced||
     !processor.addParallelEffect(source,column,destination,static_cast<vc::BlockType>(type),
-                                 mode,routingRevision,recallRevision)){
+                                 mode,routingRevision,recallRevision,sourceSlot)){
   statusLabel.setText("Could not add the branch. Check the selected device and available rows.",juce::dontSendNotification);
   return false;
  }
@@ -747,7 +750,7 @@ void VirtualCortexEditor::paint(juce::Graphics& g){
  if(indices.empty())drawCaption(g,currentType()==0?"Select a slot, then choose a device from the directory.":currentType()==3?"Load a cabinet impulse response.":"Fixed settings in the current grid engine.",{320,621,730,44},14.f,muted);
 
  }
- drawCaption(g,gridMode()?"GRID":"SERIAL",{20,836,65,24},11.f,muted);drawCaption(g,processor.getSampleRate()>0?juce::String(processor.getSampleRate()/1000.,1)+" kHz":"AUDIO",{103,836,100,24},11.f,muted);drawCaption(g,"Virtual Cortex v6.58.0",{1006,837,170,22},11.f,juce::Colour(0xff676767));
+ drawCaption(g,gridMode()?"GRID":"SERIAL",{20,836,65,24},11.f,muted);drawCaption(g,processor.getSampleRate()>0?juce::String(processor.getSampleRate()/1000.,1)+" kHz":"AUDIO",{103,836,100,24},11.f,muted);drawCaption(g,"Virtual Cortex v6.59.0",{1006,837,170,22},11.f,juce::Colour(0xff676767));
 }
 void VirtualCortexEditor::applyPreset(int index){
  if(index==5){

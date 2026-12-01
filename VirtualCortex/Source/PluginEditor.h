@@ -60,7 +60,7 @@ public:
  void setEditorsVisible(bool visible);
  bool insertBlock(int type);
  bool insertParallelEffect(int source,int column,int destination,int type,int mode,
-                           unsigned routingRevision,std::uint64_t recallRevision);
+                           unsigned routingRevision,std::uint64_t recallRevision,vc::BlockSlot sourceSlot);
  // File chooser and native regression share the bounded preset-loading path.
  bool loadPresetFile(const juce::File&);
  bool toggleSelectedSlot();

@@ -141,12 +141,18 @@ unsigned VirtualCortexProcessor::availableParallelRowsLocked(int source,int colu
 }
 
 bool VirtualCortexProcessor::addParallelEffect(int source,int column,int destination,vc::BlockType type,
-                                               int expectedMode,unsigned expectedRouting,std::uint64_t expectedRecall){
+                                               int expectedMode,unsigned expectedRouting,std::uint64_t expectedRecall,
+                                               std::optional<vc::BlockSlot> expectedSource){
  if(destination<0||destination>=4||type==vc::BlockType::Empty||!vc::SignalGrid::validType(type))return false;
  std::lock_guard<std::recursive_mutex> move(gridMoveMutex);
  std::lock_guard<std::mutex> routes(rowRoutingMutex);
  if(routingRevision()!=expectedRouting||stateRecallRevision()!=expectedRecall
     ||!(availableParallelRowsLocked(source,column,expectedMode)&(1u<<destination)))return false;
+ if(expectedMode==3&&expectedSource){
+  const auto grid=getEditableGrid();
+  const auto* slot=grid.get(source,column);
+  if(!slot||slot->type!=expectedSource->type||slot->enabled!=expectedSource->enabled)return false;
+ }
  if(!setGridBlock(destination,0,{type,true}))return false;
  setGridSlotParameters(destination,0,vc::SlotParameters{});
  if(expectedMode==3){

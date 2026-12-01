@@ -50,7 +50,8 @@ int main(int argc,char** argv){
    require(routing&&routing->getSelectedId()==4,"Custom row mixer selection missing");
    editor->selectSlot(0,2);
    require(editor->insertParallelEffect(0,2,2,int(vc::BlockType::StereoPlateReverb),3,
-                                       processor->routingRevision(),processor->stateRecallRevision()),
+                                       processor->routingRevision(),processor->stateRecallRevision(),
+                                       *processor->getEditableGrid().get(0,2)),
            "Parallel insertion menu action failed");
    require(processor->getRowRouting().rows[2].sourceTaps[0]==3,"Wrong grid branch tap");
    auto* cell=dynamic_cast<CortexBlockButton*>(editor->findChildWithID("grid-2-0"));

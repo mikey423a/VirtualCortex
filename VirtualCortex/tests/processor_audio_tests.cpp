@@ -203,7 +203,17 @@ int runProcessorAudioTests(){
    check(p->setRowRouting(routes),"Custom spare row fixture failed");
    check(p->availableParallelRows(0,0,3)==8u,"Custom branch offered an existing or configured row");
    check(!p->addParallelEffect(0,0,3,vc::BlockType::Delay,3,revision,recall),"Stale branch menu changed routing");
-   check(p->addParallelEffect(0,0,3,vc::BlockType::Reverb,3,p->routingRevision(),recall),"Tapped parallel insert failed");
+   const auto source=*p->getEditableGrid().get(0,0);
+   const auto menuRouting=p->routingRevision();
+   check(p->setGridBlock(0,0,{vc::BlockType::EQ,true}),"Could not replace parallel source");
+   check(!p->addParallelEffect(0,0,3,vc::BlockType::Reverb,3,menuRouting,recall,source)
+         &&!p->isGridLaneEnabled(3),"Stale menu inserted a branch after a replacement block");
+   check(p->setGridBlock(0,0,{source.type,false}),"Could not bypass parallel source");
+   check(!p->addParallelEffect(0,0,3,vc::BlockType::Reverb,3,menuRouting,recall,source)
+         &&!p->isGridLaneEnabled(3),"Stale menu inserted a branch after the source was bypassed");
+   check(p->setGridBlock(0,0,source),"Could not restore parallel source");
+   p->setGridSlotParameters(0,0,gain);
+   check(p->addParallelEffect(0,0,3,vc::BlockType::Reverb,3,menuRouting,recall,source),"Tapped parallel insert failed");
    const auto saved=state(*p);
    auto q=std::make_unique<VirtualCortexProcessor>();layout(*q,1,2);restore(*q,saved);
    check(q->getRoutingMode()==3&&q->isGridLaneEnabled(3)&&q->getEditableGrid().get(3,0)->type==vc::BlockType::Reverb,
