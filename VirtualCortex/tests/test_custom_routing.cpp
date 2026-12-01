@@ -5,6 +5,18 @@
 static void check(bool b,const char* m){if(!b)throw std::runtime_error(m);}
 static bool near(float a,float b){return std::abs(a-b)<1e-5f;}
 int main(){try{
+ {
+  vc::RowRouting routes;
+  check(routes.canUseForParallelInsert(2),"Default route should be available");
+  check(!routes.canUseForParallelInsert(4),"Out-of-range route available for insertion");
+  routes.rows[2].sourceTaps[0]=3;
+  check(vc::RowRouting::valid(routes)&&!routes.canUseForParallelInsert(2),
+        "Saved tap on a disconnected source should reserve the row");
+  routes.rows[2]=vc::RowRoute{};
+  routes.rows[3].sources=8;
+  check(!routes.canUseForParallelInsert(2),"Row feeding a downstream tap should be reserved");
+  check(routes.canUseForParallelInsert(1),"Unrelated row was reserved");
+ }
  vc::SignalGrid grid;for(int r=0;r<4;++r)grid.set(r,7-r,{vc::BlockType::Gain,true});
  vc::ParallelGrid engine;check(engine.configure(grid,{true,true,true,true}),"configure");vc::RowRouting config;
  auto pass=[](std::size_t,std::size_t,vc::BlockType,std::array<float,2>x){return x;};

@@ -133,14 +133,8 @@ unsigned VirtualCortexProcessor::availableParallelRowsLocked(int source,int colu
   if(isGridLaneEnabled(row))continue;
   const auto& slots=grid.snapshot()[row];
   if(std::any_of(slots.begin(),slots.end(),[](const auto& slot){return slot.type!=vc::BlockType::Empty;}))continue;
-  if(mode==3){
-   const auto& route=rowRouting.rows[row];
-   // Leave dormant custom routes available for manual editing.
-   if(route.sources!=1||route.entryColumn!=0||route.channel!=0||route.gainDb!=0.f
-      ||route.balance!=0.f||route.invert||!route.output)continue;
-   if(std::any_of(rowRouting.rows.begin()+row+1,rowRouting.rows.end(),
-                  [row](const auto& route){return (route.sources&(2u<<row))!=0;}))continue;
-  }
+  // Leave dormant custom routes available for manual editing.
+  if(mode==3&&!rowRouting.canUseForParallelInsert(row))continue;
   available|=1u<<row;
  }
  return available;

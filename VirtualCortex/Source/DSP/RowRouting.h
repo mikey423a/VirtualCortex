@@ -17,6 +17,18 @@ struct RowRouting {
  bool smoothRowOutputs=false;
  bool smoothSources=false;
  bool smoothRowSwitches=false;
+ bool canUseForParallelInsert(unsigned row) const noexcept {
+  if(row>=rows.size())return false;
+  const auto& route=rows[row];
+  const RowRoute defaults;
+  if(route.sources!=defaults.sources||route.sourceTaps!=defaults.sourceTaps
+     ||route.entryColumn!=defaults.entryColumn||route.channel!=defaults.channel
+     ||route.gainDb!=defaults.gainDb||route.balance!=defaults.balance
+     ||route.invert!=defaults.invert||route.output!=defaults.output)return false;
+  for(auto downstream=row+1;downstream<rows.size();++downstream)
+   if(rows[downstream].sources&(2u<<row))return false;
+  return true;
+ }
  static bool valid(const RowRouting& c)noexcept {
   for(unsigned r=0;r<4;++r){const auto& p=c.rows[r];if(p.sources&~((1u<<(r+1))-1u))return false;
    if(p.entryColumn<0||p.entryColumn>7)return false;for(auto tap:p.sourceTaps)if(tap<0||tap>8)return false;

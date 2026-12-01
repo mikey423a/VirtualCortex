@@ -176,6 +176,13 @@ int runProcessorAudioTests(){
    check(p->getRowRouting().rows[1].sources==1&&p->isGridLaneEnabled(1),"Parallel insert changed hidden custom sources or left the row muted");
    p->setRoutingMode(3);
    auto routes=p->getRowRouting();
+    routes.rows[2].sourceTaps[0]=3;
+    check(p->setRowRouting(routes),"Dormant tap fixture failed");
+    check(p->availableParallelRows(0,0,3)==8u,"Custom branch offered a row with a saved tap");
+    check(!p->addParallelEffect(0,0,2,vc::BlockType::Delay,3,p->routingRevision(),recall)
+          &&!p->isGridLaneEnabled(2)&&p->getRowRouting().rows[2].sourceTaps[0]==3,
+          "Custom insert overwrote a dormant tap");
+    routes.rows[2]=vc::RowRoute{};
    routes.rows[2].gainDb=-6.f;
    check(p->setRowRouting(routes),"Custom spare row fixture failed");
    check(p->availableParallelRows(0,0,3)==8u,"Custom branch offered an existing or configured row");
