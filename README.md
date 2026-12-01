@@ -2,7 +2,13 @@
 
 Windows x64 standalone guitar amplifier/effects application and VST3, built with JUCE 8.0.10 and ASIO enabled.
 
-## Current verified milestone 6.57.0
+## Current verified milestone 6.58.0
+
+[Download Windows installer and VST3](https://github.com/mikey423a/VirtualCortex/actions/runs/46565187613/artifacts/15447986533) · [Windows verification](validation/WINDOWS-6.58.md)
+
+The Chordal Resonator now tracks stop, restart and incoming MIDI in the host bypass callback. When the effect is re-enabled, its voicing reflects events received during bypass and its existing resonator tail resumes.
+
+## Earlier verified milestone 6.57.0
 
 [Download Windows installer and VST3](https://github.com/mikey423a/VirtualCortex/actions/runs/46556754053/artifacts/15443358855) · [Windows verification](validation/WINDOWS-6.57.md)
 
