@@ -2,7 +2,13 @@
 
 Windows x64 standalone guitar amplifier/effects application and VST3, built with JUCE 8.0.10 and ASIO enabled.
 
-## Current verified milestone 6.60.0
+## Current verified milestone 6.61.0
+
+[Download Windows installer and VST3](https://github.com/mikey423a/VirtualCortex/actions/runs/46632304350/artifacts/15480287043) · [Windows verification](validation/WINDOWS-6.61.md)
+
+**Glass Arp** turns guitar attacks into a four-step sequence of tuned resonances. Choose one of four voicings and adjust ring decay to overlap notes.
+
+## Earlier verified milestone 6.60.0
 
 [Download Windows installer and VST3](https://github.com/mikey423a/VirtualCortex/actions/runs/46630091208/artifacts/15477514430) · [Windows verification](validation/WINDOWS-6.60.md)
 
