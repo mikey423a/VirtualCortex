@@ -2,7 +2,13 @@
 
 Windows x64 standalone guitar amplifier/effects application and VST3, built with JUCE 8.0.10 and ASIO enabled.
 
-## Current verified milestone 6.58.0
+## Current verified milestone 6.59.0
+
+[Download Windows installer and VST3](https://github.com/mikey423a/VirtualCortex/actions/runs/46618635517/artifacts/15472476916) · [Windows verification](validation/WINDOWS-6.59.md)
+
+The Custom row mixer’s **Add in Parallel** menu names the source block. If the source block’s type or bypass state changes while the menu is open, choosing a destination leaves routing as it was.
+
+## Earlier verified milestone 6.58.0
 
 [Download Windows installer and VST3](https://github.com/mikey423a/VirtualCortex/actions/runs/46565187613/artifacts/15447986533) · [Windows verification](validation/WINDOWS-6.58.md)
 
