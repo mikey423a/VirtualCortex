@@ -95,6 +95,7 @@ juce::Colour CortexBlockButton::colourFor(int type){
    case vc::BlockType::HighBandTamer:return juce::Colour(0xffe5ae72);
    case vc::BlockType::GlitchRepeat:return juce::Colour(0xff7cc7f2);
    case vc::BlockType::PetalCascade:return juce::Colour(0xffe79dbf);
+   case vc::BlockType::GlassArp:return juce::Colour(0xff9ecde3);
    case vc::BlockType::VowelCurrent:return juce::Colour(0xff88d4de);
    case vc::BlockType::ChordalResonator:return juce::Colour(0xff85d9bd);
    case vc::BlockType::SpectralGlitch:return juce::Colour(0xffb9a0fa);
@@ -128,6 +129,7 @@ void CortexBlockButton::drawIcon(juce::Graphics& g,juce::Rectangle<float> r,int 
   case vc::BlockType::HighBandTamer:type=4;break;
   case vc::BlockType::GlitchRepeat:type=15;break;
   case vc::BlockType::PetalCascade:type=6;break;
+  case vc::BlockType::GlassArp:type=5;break;
   case vc::BlockType::VowelCurrent:type=14;break;
   case vc::BlockType::ChordalResonator:type=5;break;
   case vc::BlockType::SpectralGlitch:type=5;break;
@@ -754,7 +756,7 @@ void VirtualCortexEditor::paint(juce::Graphics& g){
  if(indices.empty())drawCaption(g,currentType()==0?"Select a slot, then choose a device from the directory.":currentType()==3?"Load a cabinet impulse response.":"Fixed settings in the current grid engine.",{320,621,730,44},14.f,muted);
 
  }
- drawCaption(g,gridMode()?"GRID":"SERIAL",{20,836,65,24},11.f,muted);drawCaption(g,processor.getSampleRate()>0?juce::String(processor.getSampleRate()/1000.,1)+" kHz":"AUDIO",{103,836,100,24},11.f,muted);drawCaption(g,"Virtual Cortex v6.60.0",{1006,837,170,22},11.f,juce::Colour(0xff676767));
+ drawCaption(g,gridMode()?"GRID":"SERIAL",{20,836,65,24},11.f,muted);drawCaption(g,processor.getSampleRate()>0?juce::String(processor.getSampleRate()/1000.,1)+" kHz":"AUDIO",{103,836,100,24},11.f,muted);drawCaption(g,"Virtual Cortex v6.61.0",{1006,837,170,22},11.f,juce::Colour(0xff676767));
 }
 void VirtualCortexEditor::applyPreset(int index){
  if(index==5){

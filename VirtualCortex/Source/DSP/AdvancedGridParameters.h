@@ -4,7 +4,7 @@
 #include <cmath>
 #include <algorithm>
 namespace vc {
-inline constexpr int firstAdvanced=30,lastAdvanced=static_cast<int>(BlockType::VowelCurrent),advancedCapacity=24;
+inline constexpr int firstAdvanced=30,lastAdvanced=static_cast<int>(BlockType::GlassArp),advancedCapacity=24;
 inline constexpr bool isAdvanced(int type) noexcept {return type>=firstAdvanced&&type<=lastAdvanced;}
 struct AdvancedControl {const char* id;const char* label;float low,high,initial;bool toggle;float step=0.f;};
 struct AdvancedDefinition {const char* name;int count;std::array<AdvancedControl,advancedCapacity> controls;};
@@ -347,6 +347,16 @@ inline constexpr std::array<AdvancedDefinition,lastAdvanced-firstAdvanced+1> adv
   {"vcRes","RESONANCE",1.f,12.f,5.f,false},
   {"vcDrive","DRIVE",0.f,8.f,2.f,false},
   {"vcMix","MIX",0.f,1.f,.8f,false},
+ }}},
+ {"Glass Arp",8,{{
+  {"gaRoot","ROOT (MIDI NOTE)",36.f,84.f,55.f,false,1.f},
+  {"gaShape","MIN7 / MAJ7 / SUS2 / 5THS",0.f,3.f,0.f,false,1.f},
+  {"gaDecay","RING DECAY (s)",.15f,4.f,1.4f,false},
+  {"gaMix","MIX",0.f,1.f,.5f,false},
+  {"gaStep","STEP (ms)",40.f,1500.f,160.f,false},
+  {"gaBpm","TEMPO (BPM)",20.f,300.f,120.f,false},
+  {"gaBeats","STEP BEATS",.125f,4.f,.5f,false},
+  {"gaSync","TEMPO SYNC",0.f,1.f,0.f,true},
  }}},
 }};
 using AdvancedValues=std::array<float,advancedCapacity>;

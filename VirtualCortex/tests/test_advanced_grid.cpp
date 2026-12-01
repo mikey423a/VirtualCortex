@@ -1006,6 +1006,35 @@ static void checkPetalAndVowel(double rate){
  }
 }
 
+static void checkGlassArp(double rate){
+ const int type=static_cast<int>(BlockType::GlassArp);
+ auto controls=advancedDefaults(type);
+ controls[0]=57.f;controls[2]=.8f;controls[3]=1.f;controls[4]=80.f;
+ controls[5]=60.f;controls[6]=.5f;controls[7]=1.f;
+ // At 150 BPM the half-beat is 200 ms. Independent impulses probe all
+ // four steps; compare the ringing tail across the following clock edge.
+ constexpr int intervals[4][4]={{0,3,7,10},{0,4,7,11},{0,2,7,12},{0,7,12,19}};
+ for(int shape=0;shape<4;++shape){
+  controls[1]=float(shape);
+  for(int step=0;step<4;++step){
+   AdvancedGridEffect effect{type};effect.prepare(rate);effect.configure(controls,150.f);
+   const int strike=int(rate*(.2*step+.12));
+   const double frequency=220.*std::exp2(intervals[shape][step]/12.);
+   for(int i=0;i<strike;++i)effect.process(0.f,0.f);
+   const double peak=effect.process(.5f,0.f)[0];
+   check(peak>0.,"Glass Arp failed to excite");
+   for(int i=1;i<int(.16*rate);++i){
+    const auto frame=effect.process(0.f,0.f);
+    const double expected=peak*std::pow(.001,i/(rate*.8))*std::cos(2.*timefx::pi*frequency*i/rate);
+    check(std::abs(frame[0]-expected)<peak*.0001&&frame[1]==0.f,
+          "Glass Arp voicing, host clock, stereo isolation or decay across a step diverged");
+   }
+  }
+ }
+ AdvancedGridEffect effect{type};effect.prepare(rate);controls[3]=0.f;effect.configure(controls);
+ check(effect.process(.23f,-.32f)==std::array<float,2>{.23f,-.32f},"Glass Arp zero mix altered dry audio");
+}
+
 int main(){try{
  checkAdvancedEditorPages();
  checkTapeDriveBinding();
@@ -1030,6 +1059,7 @@ int main(){try{
   GridBytes bytes=encodeGrid(g);SignalGrid decoded;check(decodeGrid(bytes,decoded)&&(int)decoded.get(0,7)->type==type,"Advanced type not serializable");
  }
  for(double rate:{44100.,48000.,96000.}){
+  checkGlassArp(rate);
   checkPetalAndVowel(rate);
   checkGlitchRepeat(rate);
   checkFeedbackOvertone(rate);

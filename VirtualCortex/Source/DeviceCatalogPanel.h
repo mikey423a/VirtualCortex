@@ -102,6 +102,7 @@ private:
    case vc::BlockType::HighBandTamer:info+="\nStereo-linked dynamic treble cut for bright peaks and hard pick attacks.";break;
    case vc::BlockType::GlitchRepeat:info+="\nTempo-synced stutters, gated chops and alternating reverse slices.";break;
    case vc::BlockType::PetalCascade:info+="\nEach repeat shifts by the chosen interval. Cross Feedback sends part of the next repeat to the opposite side.";break;
+   case vc::BlockType::GlassArp:info+="\nEach step feeds one tuned resonator while the others ring out. Try a muted strum, then increase Ring Decay to overlap the notes.";break;
    case vc::BlockType::VowelCurrent:info+="\nPick harder to move between oo, ah and ee. Negative Pick Response reverses the sweep.";break;
    case vc::BlockType::ChordalResonator:info+="\nExcite six tuned strings, tubes or bars. Pick Sensitivity adds attack to the chord. The Voicing page sets each MIDI note.";break;
    case vc::BlockType::SpectralGlitch:info+="\nStutter a selected frequency band while the rest of your signal plays through. Adjust Band Centre and Bandwidth to target the attack or body.";break;
