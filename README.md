@@ -2,7 +2,13 @@
 
 Windows x64 standalone guitar amplifier/effects application and VST3, built with JUCE 8.0.10 and ASIO enabled.
 
-## Current verified milestone 6.56.0
+## Current verified milestone 6.57.0
+
+[Download Windows installer and VST3](https://github.com/mikey423a/VirtualCortex/actions/runs/46556754053/artifacts/15443358855) · [Windows verification](validation/WINDOWS-6.57.md)
+
+**Add in Parallel** now leaves an empty, disabled Custom row mixer lane available for manual routing when the lane has a saved tap for a disconnected source. This protects the preset's original tap from being overwritten by a new branch.
+
+## Earlier verified milestone 6.56.0
 
 [Download Windows installer and VST3](https://github.com/mikey423a/VirtualCortex/actions/runs/46545162144/artifacts/15438014533) · [Windows verification](validation/WINDOWS-6.56.md) · [Add effects in parallel](validation/PARALLEL-INSERT-6.56.md)
 
