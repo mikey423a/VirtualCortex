@@ -107,7 +107,7 @@ if (-not (Test-Path $package) -or (Get-Item $package).Length -eq 0) {
 # Provide reproducible evidence of what was packaged.
 $manifest = Join-Path $build 'windows-build-manifest.txt'
 @(
-    'Virtual Cortex 6.59.0',
+    ('Virtual Cortex ' + (Get-Item -LiteralPath $exes[0].FullName).VersionInfo.ProductVersion),
     ('Built: ' + (Get-Date).ToUniversalTime().ToString('o')),
     ('JUCE source: ' + $juce),
     ('ASIO enabled: ' + [bool]$EnableAsio),

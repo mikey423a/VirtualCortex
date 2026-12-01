@@ -959,7 +959,7 @@ static void checkFeedbackOvertone(double rate){
 }
 
 static void checkPetalAndVowel(double rate){
- AdvancedGridEffect cascade(int(BlockType::PetalCascade));
+ AdvancedGridEffect cascade{static_cast<int>(BlockType::PetalCascade)};
  auto p=advancedDefaults(cascade.kind());
  p[0]=100.f;p[1]=12.f;p[2]=0.f;p[3]=14000.f;p[5]=1.f;
  cascade.prepare(rate);cascade.configure(p);
@@ -984,7 +984,7 @@ static void checkPetalAndVowel(double rate){
   if(i>rate*.24)second+=frame[1]*frame[1];
  }
  check(first>.01&&second>.002,"Petal cross feedback lost the second repeat");
- AdvancedGridEffect vowel(int(BlockType::VowelCurrent));
+ AdvancedGridEffect vowel{static_cast<int>(BlockType::VowelCurrent)};
  auto v=advancedDefaults(vowel.kind());
  auto energy=[&](float mouth,float touch){
   v[0]=mouth;v[1]=touch;v[3]=10.f;v[4]=0.f;v[5]=1.f;
